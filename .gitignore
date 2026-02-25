@@ -1,0 +1,39 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Binary Output
+bin/
+dist/
+
+# Test artifacts
+*.test
+*.out
+*.coverprofile
+coverage.*
+profile.cov
+
+# Dependency directories
+vendor/
+
+# Workspace and Env files
+go.work
+go.work.sum
+.env
+
+# Editor/IDE
+.idea/
+.vscode/
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+
+# Platform specific
+.DS_Store
+Thumbs.db
