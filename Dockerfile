@@ -12,15 +12,20 @@ RUN go mod verify
 
 COPY . .
 
-ARG BUILD_NAME=unknown
-ARG BUILD_VERSION=0.0.1
-ARG BUILD_NUMBER=0
-ARG BUILD_TYPE=dev
-ARG BUILD_COMMIT=unknown
 ARG BUILD_IMPORT=unknown
+ARG BUILD_NAME=unknown
+ARG BUILD_VERSION=unknown
+ARG BUILD_NUMBER=unknown
+ARG BUILD_COMMIT=unknown
+ARG BUILD_TIME=unknown
+
+ARG BUILD_LDFLAGS="-w -s -X $(BUILD_IMPORT)/internal/config.Version=$(BUILD_VERSION) \
+           -X $(BUILD_IMPORT)/internal/config.BuildNumber=$(BUILD_NUMBER) \
+           -X $(BUILD_IMPORT)/internal/config.Commit=$(BUILD_COMMIT) \
+           -X $(BUILD_IMPORT)/internal/config.BuildTime=$(BUILD_TIME)"
 
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-    -ldflags="-w -s -X ${BUILD_IMPORT}/build.name=${BUILD_NAME} -X ${BUILD_IMPORT}/build.version=${BUILD_VERSION} -X ${BUILD_IMPORT}/build.buildNumber=${BUILD_NUMBER} -X ${BUILD_IMPORT}/build.buildCommit=${BUILD_COMMIT}" \
+    -ldflags="${BUILD_LDFLAGS}" \
     -a -installsuffix cgo \
     -o app ./cmd/${BUILD_NAME}
 
@@ -33,9 +38,7 @@ COPY --from=builder /build/app /app
 
 USER appuser
 
-EXPOSE 8080
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD ["/app", "health"]
+EXPOSE 3724
+EXPOSE 8085
 
 ENTRYPOINT ["/app"]

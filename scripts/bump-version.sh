@@ -176,33 +176,33 @@ get_current_commit() {
 
 # Main execution
 main() {
-    echo "🔍 Checking git repository..."
+    echo "Checking git repository..."
     check_git_repo
 
-    echo "📋 Getting latest semantic version tag..."
+    echo "Getting latest semantic version tag..."
     latest_tag=$(get_latest_version_tag)
-    echo "   Current latest tag: $latest_tag"
+    echo "Current latest tag: $latest_tag"
 
-    echo "🔢 Parsing version components..."
+    echo "Parsing version components..."
     read -r major minor patch <<< "$(parse_version "$latest_tag")"
-    echo "   Current version: $major.$minor.$patch"
+    echo "Current version: $major.$minor.$patch"
 
-    echo "⬆️  Creating new $VERSION_TYPE version..."
+    echo "Creating new $VERSION_TYPE version..."
     new_version=$(create_new_version "$major" "$minor" "$patch" "$latest_tag" "$VERSION_TYPE")
-    echo "   New version: $new_version"
+    echo "New version: $new_version"
 
-    echo "✅ Checking if new tag already exists..."
+    echo "Checking if new tag already exists..."
     check_tag_exists "$new_version"
 
     current_commit=$(get_current_commit)
-    echo "📌 Current commit: ${current_commit:0:8}"
+    echo "Current commit: ${current_commit:0:8}"
 
     if [[ "$DRY_RUN" == true ]]; then
         echo ""
-        echo "🧪 DRY RUN - Would perform the following actions:"
-        echo "   Bump $VERSION_TYPE version: $latest_tag → $new_version"
-        echo "   Create tag: $new_version"
-        echo "   On commit: $current_commit"
+        echo "DRY RUN - Would perform the following actions:"
+        echo "Bump $VERSION_TYPE version: $latest_tag → $new_version"
+        echo "Create tag: $new_version"
+        echo "On commit: $current_commit"
         if [[ "$PUSH_TAG" == true ]]; then
             echo "   Push tag to origin"
         fi
@@ -211,25 +211,25 @@ main() {
         exit 0
     fi
 
-    echo "🏷️  Creating new tag..."
+    echo "Creating new tag..."
     git tag -a "$new_version" -m "Bump $VERSION_TYPE version to $new_version"
-    echo "   ✅ Created tag: $new_version"
+    echo "Created tag: $new_version"
 
     if [[ "$PUSH_TAG" == true ]]; then
-        echo "📤 Pushing tag to origin..."
+        echo "Pushing tag to origin..."
         git push origin "$new_version"
-        echo "   ✅ Pushed tag to origin"
+        echo "Pushed tag to origin"
     fi
 
     echo ""
-    echo "🎉 Successfully bumped $VERSION_TYPE version!"
-    echo "   Previous: $latest_tag"
-    echo "   New:      $new_version"
+    echo "Successfully bumped $VERSION_TYPE version!"
+    echo "Previous: $latest_tag"
+    echo "New:      $new_version"
     echo ""
 
     if [[ "$PUSH_TAG" == false ]]; then
-        echo "💡 Tip: Use --push flag to automatically push the tag to origin"
-        echo "   Or manually push with: git push origin $new_version"
+        echo "Tip: Use --push flag to automatically push the tag to origin"
+        echo "Or manually push with: git push origin $new_version"
     fi
 }
 

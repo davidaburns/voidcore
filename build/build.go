@@ -35,5 +35,5 @@ func NewBuildInfo() *BuildInfo {
 }
 
 func (build *BuildInfo) String() string {
-	return fmt.Sprintf("%s-%s.%s:b%s", build.Name, build.Version, build.BuildType, build.BuildNumber)
+	return fmt.Sprintf("%s-%s:b%s", build.Name, build.Version, build.BuildNumber)
 }
