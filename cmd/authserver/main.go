@@ -1,15 +1,16 @@
 package main
 
 import (
+	"log/slog"
+
 	"github.com/davidaaronburns/voidcore/build"
 	"github.com/davidaaronburns/voidcore/internal/logger"
-	"github.com/rs/zerolog"
 )
 
 func main() {
-	log := logger.NewLogger(zerolog.DebugLevel)
+	log := logger.NewLogger(slog.LevelDebug)
 	build := build.NewBuildInfo()
 
-	log.Info().Msg("Void Core Auth Server")
-	log.Info().Msgf("Version: %v", build.String())
+	log.Info("Voidcore Auth Server")
+	log.Infof("Version: %v", build.String())
 }
