@@ -1,18 +1,63 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"net/url"
+
+	"github.com/davidaaronburns/voidcore/internal/database"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/davidaaronburns/voidcore/internal/server"
 )
 
 type AuthServer struct {
-	log *logger.Logger
+	config *Config
+	db     *database.DatabaseClient
+	ctx    context.Context
+	log    *logger.Logger
 }
 
-func NewAuthServer(log *logger.Logger) *AuthServer {
+func NewAuthServer(config *Config, ctx context.Context, log *logger.Logger) *AuthServer {
 	return &AuthServer{
-		log: log,
+		config: config,
+		ctx:    ctx,
+		log:    log,
 	}
+}
+
+func (as *AuthServer) Initialize() error {
+	if err := as.initializeDatabase(); err != nil {
+		return fmt.Errorf("failed to initialize database: %v", err)
+	}
+
+	return nil
+}
+
+func (as *AuthServer) initializeDatabase() error {
+	as.log.Infof("Initializing database connection")
+	dbUrl, err := url.Parse(as.config.Database.Server)
+	if err != nil {
+		return fmt.Errorf("failed to parse database url: %v", err)
+	}
+
+	as.log.Infof("Checking if database exists")
+	exists, err := database.DatabaseExists(as.ctx, dbUrl.String(), as.log)
+	if err != nil {
+		return fmt.Errorf("failed to check if database exists: %v", err)
+	}
+	if !exists {
+		as.log.Infof("Database does not exist, creating now")
+		database.CreateDatabase(as.ctx, dbUrl.String(), as.log)
+	}
+
+	as.log.Infof("Connecting to database")
+	as.db, err = database.OpenDatabaseClient(dbUrl.String(), as.ctx, as.log)
+	if err != nil {
+		return fmt.Errorf("failed to connect to database: %v", err)
+	}
+
+	as.log.Infof("Database connected")
+	return nil
 }
 
 func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) error {

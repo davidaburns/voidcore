@@ -14,7 +14,7 @@ type Logger struct {
 
 func NewLogger(lvl slog.Level) *Logger {
 	w := os.Stderr
-	return &Logger {
+	return &Logger{
 		log: slog.New(tint.NewHandler(w, &tint.Options{
 			Level: lvl,
 		})),
@@ -51,4 +51,14 @@ func (l *Logger) Error(msg string) {
 
 func (l *Logger) Errorf(msg string, args ...any) {
 	l.log.Error(fmt.Sprintf(msg, args...))
+}
+
+func (l *Logger) Fatal(msg string) {
+	l.log.Error(msg)
+	os.Exit(1)
+}
+
+func (l *Logger) Fatalf(msg string, args ...any) {
+	l.log.Error(fmt.Sprintf(msg, args...))
+	os.Exit(1)
 }

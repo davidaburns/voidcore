@@ -9,17 +9,17 @@ import (
 )
 
 type SessionManager struct {
-	nextId uint64
-	sessions map[uint64]*Session
+	nextId     uint64
+	sessions   map[uint64]*Session
 	sessionsMu sync.RWMutex
-	log *logger.Logger
+	log        *logger.Logger
 }
 
 func NewSessionManager(log *logger.Logger) *SessionManager {
 	return &SessionManager{
-		nextId: 1,
+		nextId:   1,
 		sessions: make(map[uint64]*Session),
-		log: log,
+		log:      log,
 	}
 }
 
@@ -31,11 +31,11 @@ func (sm *SessionManager) NewSession(
 	sm.sessionsMu.Lock()
 	id := sm.nextId
 	sm.sessions[id] = &Session{
-		Id: id,
-		Conn: conn,
-		ctx: ctx,
-		wg: wg,
-		log: sm.log,
+		Id:    id,
+		Conn:  conn,
+		ctx:   ctx,
+		wg:    wg,
+		log:   sm.log,
 		write: make(chan []byte),
 	}
 

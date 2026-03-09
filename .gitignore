@@ -33,6 +33,9 @@ go.work.sum
 .settings/
 *.sublime-workspace
 
+# Config Files
+*.conf.toml
+
 
 # Platform specific
 .DS_Store

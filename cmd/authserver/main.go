@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os/signal"
 	"syscall"
@@ -12,21 +13,31 @@ import (
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	log := logger.NewLogger(slog.LevelDebug)
 	build := build.NewBuildInfo()
 
 	log.Info("Voidcore Auth Server")
 	log.Infof("Version: %v", build.String())
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+	conf, err := LoadConfig("./authserver.conf.toml")
+	if err != nil {
+		log.Fatalf("Failed to load config file: %v", err)
+	}
 
 	server := server.NewServer(ctx, log)
 	defer server.Shutdown()
 
-	auth := NewAuthServer(log)
+	auth := NewAuthServer(conf, ctx, log)
+	if err = auth.Initialize(); err != nil {
+		log.Fatalf("Failed to initialize server: %v", err)
+	}
+
 	go func() {
-		if err := server.Start(":3724", ctx, auth.HandlePacket); err != nil {
+		host := fmt.Sprintf("%s:%d", conf.Host.Host, conf.Host.Port)
+		if err := server.Start(host, ctx, auth.HandlePacket); err != nil {
 			log.Errorf("Failed to start server: %v", err)
 		}
 	}()

@@ -11,14 +11,14 @@ import (
 )
 
 type Session struct {
-	Id uint64
-	Conn net.Conn
-	Handler func([]byte) error
-	write chan []byte
-	ctx context.Context
-	wg *sync.WaitGroup
+	Id        uint64
+	Conn      net.Conn
+	Handler   func([]byte) error
+	write     chan []byte
+	ctx       context.Context
+	wg        *sync.WaitGroup
 	closeOnce sync.Once
-	log *logger.Logger
+	log       *logger.Logger
 }
 
 func (s *Session) Start() {
@@ -36,7 +36,7 @@ func (s *Session) Start() {
 			default:
 				n, err := s.Conn.Read(buffer)
 				if err != nil {
-					errCh <-err
+					errCh <- err
 					return
 				}
 
@@ -71,7 +71,7 @@ func (s *Session) Start() {
 			case bytes := <-s.write:
 				n, err := s.Conn.Write(bytes)
 				if err != nil {
-					errCh <-err
+					errCh <- err
 					return
 				}
 
@@ -109,11 +109,11 @@ func (s *Session) Write(bytes []byte) {
 		}
 	}()
 
-	s.write <-bytes
+	s.write <- bytes
 }
 
 func (s *Session) Close() {
-	s.closeOnce.Do(func(){
+	s.closeOnce.Do(func() {
 		s.log.Debugf("Closing session %v", s.Id)
 		err := s.Conn.Close()
 		if err != nil {

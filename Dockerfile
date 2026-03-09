@@ -19,6 +19,7 @@ ARG BUILD_NUMBER=unknown
 ARG BUILD_COMMIT=unknown
 ARG BUILD_TIME=unknown
 
+RUN cp ./conf/${BUILD_NAME}.conf.toml /build/
 ARG BUILD_LDFLAGS="-w -s -X $(BUILD_IMPORT)/internal/config.Version=$(BUILD_VERSION) \
            -X $(BUILD_IMPORT)/internal/config.BuildNumber=$(BUILD_NUMBER) \
            -X $(BUILD_IMPORT)/internal/config.Commit=$(BUILD_COMMIT) \
@@ -31,10 +32,13 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 
 FROM scratch
 
+ARG BUILD_NAME=unknown
+
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=builder /etc/passwd /etc/passwd
 COPY --from=builder /build/app /app
+COPY --from=builder /build/${BUILD_NAME}.conf.toml /${BUILD_NAME}.conf.toml
 
 USER appuser
 

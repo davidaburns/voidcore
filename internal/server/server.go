@@ -9,16 +9,16 @@ import (
 )
 
 type Server struct {
-	listener net.Listener
+	listener       net.Listener
 	sessionManager *SessionManager
-	wg sync.WaitGroup
-	log *logger.Logger
+	wg             sync.WaitGroup
+	log            *logger.Logger
 }
 
 func NewServer(ctx context.Context, log *logger.Logger) *Server {
 	return &Server{
 		sessionManager: NewSessionManager(log),
-		log: log,
+		log:            log,
 	}
 }
 
@@ -70,7 +70,7 @@ func (s *Server) acceptConnections(ctx context.Context, handler PacketHandler) {
 func (s *Server) wrapPacketHandler(handler PacketHandler, session *Session) func([]byte) error {
 	ctx := &ServerContext{
 		Sessions: s.sessionManager,
-		Client: session,
+		Client:   session,
 	}
 
 	return func(bytes []byte) error {
