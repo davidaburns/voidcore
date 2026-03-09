@@ -58,7 +58,11 @@ func (as *AuthServer) initializeDatabase() error {
 		return fmt.Errorf("failed to connect to database: %v", err)
 	}
 
-	as.log.Infof("Database connected")
+	as.log.Infof("Performing any needed database migrations")
+	if err = as.db.PerformMigrations(migrations); err != nil {
+		return fmt.Errorf("failed to perform database migrations: %v", err)
+	}
+
 	return nil
 }
 

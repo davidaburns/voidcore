@@ -3,11 +3,15 @@ package database
 import (
 	"context"
 	"database/sql"
+	"embed"
 	"errors"
 	"fmt"
 	"net/url"
 
 	"github.com/davidaaronburns/voidcore/internal/logger"
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 )
@@ -69,6 +73,29 @@ func (dc *DatabaseClient) ExecuteRaw(query string, args ...any) (int64, error) {
 	}
 
 	return affected, nil
+}
+
+func (dc *DatabaseClient) PerformMigrations(migrations embed.FS) error {
+	source, err := iofs.New(migrations, "migrations")
+	if err != nil {
+		return err
+	}
+
+	driver, err := pgx.WithInstance(dc.DB.DB, &pgx.Config{})
+	if err != nil {
+		return err
+	}
+
+	m, err := migrate.NewWithInstance("iofs", source, "postgres", driver)
+	if err != nil {
+		return err
+	}
+
+	if err = m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return err
+	}
+
+	return nil
 }
 
 func DatabaseExists(ctx context.Context, dsn string, log *logger.Logger) (bool, error) {
