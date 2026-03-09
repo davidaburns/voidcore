@@ -41,7 +41,7 @@ func (l *Logger) Warn(msg string) {
 	l.log.Warn(msg)
 }
 
-func (l *Logger) Warng(msg string, args ...any) {
+func (l *Logger) Warnf(msg string, args ...any) {
 	l.log.Warn(fmt.Sprintf(msg, args...))
 }
 
