@@ -63,6 +63,11 @@ func (as *AuthServer) initializeDatabase() error {
 		return fmt.Errorf("failed to perform database migrations: %v", err)
 	}
 
+	as.log.Infof("Preparing queries")
+	if err = as.db.PrepareStatementMany(queryPaths, queries); err != nil {
+		return fmt.Errorf("failed to prepare queries: %v", err)
+	}
+
 	return nil
 }
 

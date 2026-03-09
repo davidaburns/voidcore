@@ -20,6 +20,7 @@ type DatabaseClient struct {
 	DB  *sqlx.DB
 	log *logger.Logger
 	ctx context.Context
+	preparedStatements map[string]*sqlx.Stmt
 }
 
 func OpenDatabaseClient(
@@ -40,6 +41,7 @@ func OpenDatabaseClient(
 		DB:  db,
 		log: log,
 		ctx: ctx,
+		preparedStatements: make(map[string]*sqlx.Stmt),
 	}, nil
 }
 
@@ -51,9 +53,42 @@ func (dc *DatabaseClient) QueryRawSingle(dest any, query string, args ...any) er
 	return dc.DB.GetContext(dc.ctx, dest, query, args...)
 }
 
-func (dc *DatabaseClient) QueryScalar(query string, args ...any) (any, error) {
+func (dc *DatabaseClient) QueryRawScalar(query string, args ...any) (any, error) {
 	var result any
 	err := dc.DB.GetContext(dc.ctx, &result, query, args...)
+	if err != nil {
+		return nil, err
+	}
+
+	return result, nil
+}
+
+func (dc *DatabaseClient) QueryPrepared(id string, dest any, args ...any) error {
+	stmt, exists := dc.preparedStatements[id]
+	if !exists {
+		return fmt.Errorf("query: %v, has not been prepared", id)
+	}
+
+	return stmt.SelectContext(dc.ctx, dest, args...)
+}
+
+func (dc *DatabaseClient) QueryPreparedSingle(id string, dest any, args ...any) error {
+	stmt, exists := dc.preparedStatements[id]
+	if !exists {
+		return fmt.Errorf("query: %v, has not been prepared", id)
+	}
+
+	return stmt.GetContext(dc.ctx, dest, args...)
+}
+
+func (dc *DatabaseClient) QueryPreparedScalar(id string, args ...any) (any, error) {
+	var result any
+	stmt, exists := dc.preparedStatements[id]
+	if !exists {
+		return nil, fmt.Errorf("query: %v, has not been prepared", id)
+	}
+
+	err := stmt.GetContext(dc.ctx, &result, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -67,12 +102,47 @@ func (dc *DatabaseClient) ExecuteRaw(query string, args ...any) (int64, error) {
 		return -1, err
 	}
 
-	affected, err := res.RowsAffected()
+	return res.RowsAffected()
+}
+
+func (dc *DatabaseClient) ExecutePrepared(id string, args ...any) (int64, error) {
+	stmt, exists := dc.preparedStatements[id]
+	if !exists {
+		return -1, fmt.Errorf("query: %v, has not been prepared", id)
+	}
+
+	res, err := stmt.ExecContext(dc.ctx, args...)
 	if err != nil {
 		return -1, err
 	}
 
-	return affected, nil
+	return res.RowsAffected()
+}
+
+func (db *DatabaseClient) PrepareStatement(id string, query string) error {
+	db.log.Debugf("Preparing query: %v", id)
+	stmt, err := db.DB.PreparexContext(db.ctx, query)
+	if err != nil {
+		return err
+	}
+
+	db.preparedStatements[id] = stmt
+	return nil
+}
+
+func (db *DatabaseClient) PrepareStatementMany(ids []string, queries embed.FS) error {
+	for _, id := range ids {
+		content, err := db.loadEmbeddedQuery(id, queries)
+		if err != nil {
+			return err
+		}
+
+		if err = db.PrepareStatement(id, content); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (dc *DatabaseClient) PerformMigrations(migrations embed.FS) error {
@@ -98,6 +168,15 @@ func (dc *DatabaseClient) PerformMigrations(migrations embed.FS) error {
 	return nil
 }
 
+func (dc *DatabaseClient) loadEmbeddedQuery(id string, queries embed.FS) (string, error) {
+	data, err := queries.ReadFile(id)
+	if err != nil {
+		return "", err
+	}
+
+	return string(data), nil
+}
+
 func DatabaseExists(ctx context.Context, dsn string, log *logger.Logger) (bool, error) {
 	url, err := url.Parse(dsn)
 	if err != nil {
@@ -117,7 +196,7 @@ func DatabaseExists(ctx context.Context, dsn string, log *logger.Logger) (bool, 
 		return false, err
 	}
 
-	res, err := db.QueryScalar("SELECT 1 AS exists FROM pg_database WHERE datname=$1", dbName)
+	res, err := db.QueryRawScalar("SELECT 1 AS exists FROM pg_database WHERE datname=$1", dbName)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
