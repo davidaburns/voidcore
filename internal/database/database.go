@@ -99,7 +99,7 @@ func DatabaseExists(ctx context.Context, dsn string, log *logger.Logger) (bool, 
 		return false, err
 	}
 
-	return res.(bool), nil
+	return (res.(int64) != 0), nil
 }
 
 func CreateDatabase(ctx context.Context, dsn string, log *logger.Logger) error {

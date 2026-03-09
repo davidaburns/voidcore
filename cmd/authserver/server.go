@@ -47,7 +47,9 @@ func (as *AuthServer) initializeDatabase() error {
 	}
 	if !exists {
 		as.log.Infof("Database does not exist, creating now")
-		database.CreateDatabase(as.ctx, dbUrl.String(), as.log)
+		if err = database.CreateDatabase(as.ctx, dbUrl.String(), as.log); err != nil {
+			return fmt.Errorf("failed to create database: %v", err)
+		}
 	}
 
 	as.log.Infof("Connecting to database")
