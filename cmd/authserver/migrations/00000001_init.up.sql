@@ -2126,7 +2126,7 @@ COMMENT ON TABLE realmlist IS 'Realm System';
 
 INSERT INTO realmlist
 VALUES
-    (1,'Titancore','127.0.0.1','127.0.0.1','255.255.255.0',8085,0,2,1,0,0,12340);
+    (1,'Voidcore','127.0.0.1','127.0.0.1','255.255.255.0',8085,0,2,1,0,0,12340);
 
 CREATE TABLE IF NOT EXISTS secret_digest (
     id INTEGER NOT NULL,
@@ -2140,6 +2140,6 @@ CREATE TABLE IF NOT EXISTS uptime (
     starttime INTEGER NOT NULL DEFAULT 0,
     uptime INTEGER NOT NULL DEFAULT 0,
     maxplayers SMALLINT NOT NULL DEFAULT 0,
-    revision VARCHAR(255) NOT NULL DEFAULT 'Titancore'
+    revision VARCHAR(255) NOT NULL DEFAULT 'Voidcore'
 );
 
