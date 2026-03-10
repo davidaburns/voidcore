@@ -17,9 +17,9 @@ import (
 )
 
 type DatabaseClient struct {
-	DB  *sqlx.DB
-	log *logger.Logger
-	ctx context.Context
+	DB                 *sqlx.DB
+	log                *logger.Logger
+	ctx                context.Context
 	preparedStatements map[string]*sqlx.Stmt
 }
 
@@ -38,9 +38,9 @@ func OpenDatabaseClient(
 	}
 
 	return &DatabaseClient{
-		DB:  db,
-		log: log,
-		ctx: ctx,
+		DB:                 db,
+		log:                log,
+		ctx:                ctx,
 		preparedStatements: make(map[string]*sqlx.Stmt),
 	}, nil
 }

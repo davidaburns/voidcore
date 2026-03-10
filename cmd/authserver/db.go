@@ -10,7 +10,7 @@ var queries embed.FS
 
 const (
 	AUTH_SELECT_LOGON_CHALLENGE string = "queries/select_logon_challenge.sql"
-	AUTH_SELECT_BUILD_INFO string = "queries/select_build_info.sql"
+	AUTH_SELECT_BUILD_INFO      string = "queries/select_build_info.sql"
 )
 
 var queryPaths []string = []string{
