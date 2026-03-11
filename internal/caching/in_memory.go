@@ -6,13 +6,13 @@ import (
 )
 
 type InMemoryCacheItem struct {
-	Value any
+	Value      any
 	Expiration int64
 }
 
 type InMemoryCache struct {
 	items map[string]InMemoryCacheItem
-	mu sync.RWMutex
+	mu    sync.RWMutex
 }
 
 func NewInMemoryCache() *InMemoryCache {
@@ -24,8 +24,9 @@ func NewInMemoryCache() *InMemoryCache {
 func (im *InMemoryCache) Set(key string, value any) {
 	im.mu.Lock()
 	defer im.mu.Unlock()
+
 	im.items[key] = InMemoryCacheItem{
-		Value: value,
+		Value:      value,
 		Expiration: -1,
 	}
 }
@@ -33,8 +34,9 @@ func (im *InMemoryCache) Set(key string, value any) {
 func (im *InMemoryCache) SetTtl(key string, value any, ttl time.Duration) {
 	im.mu.Lock()
 	defer im.mu.Unlock()
+
 	im.items[key] = InMemoryCacheItem{
-		Value: value,
+		Value:      value,
 		Expiration: time.Now().Add(ttl).Unix(),
 	}
 }
@@ -45,7 +47,7 @@ func (im *InMemoryCache) Get(key string) (any, bool) {
 
 	item, found := im.items[key]
 	if !found || (item.Expiration > 0 && time.Now().Unix() > item.Expiration) {
-		if (found) {
+		if found {
 			delete(im.items, key)
 		}
 

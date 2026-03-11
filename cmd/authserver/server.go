@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
 	"github.com/davidaaronburns/voidcore/internal/database"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/davidaaronburns/voidcore/internal/server"
@@ -72,9 +73,20 @@ func (as *AuthServer) initializeDatabase() error {
 }
 
 func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) error {
-	// Just for testing purposes currently for testing how our packet handling infrastructure for
-	// custom server packet handlers
-	as.log.Infof("Handling packet of bytes from session %v: %v", ctx.Client.Id, bytes)
-	ctx.Client.Write(bytes)
+	if len(bytes) == 0 {
+		return fmt.Errorf("invalid length for bytes: %v", len(bytes))
+	}
+
+	op := packets.PacketOpcode(bytes[0])
+	switch op {
+	case packets.OpCmdAuthLogonChallenge:
+		pkt, err := packets.DecodeCmdAuthLogonChallengeClient(bytes)
+		if err != nil {
+			return fmt.Errorf("failed to decode packet %s: %v", op, err)
+		}
+
+		as.log.Infof("%v", pkt)
+	}
+
 	return nil
 }
