@@ -63,7 +63,7 @@ tidy: ## Tidy up the module
 
 .PHONY: test
 test: ## Run unit tests
-	go test ./... 2>&1 | grep -v "no test files"
+	go test ./... -v 2>&1 | grep -v "no test files"
 
 .PHONY: bump-major
 bump-major: ## Bump the major version number
