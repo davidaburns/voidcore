@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/davidaaronburns/voidcore/internal/bigint"
 	"github.com/davidaaronburns/voidcore/internal/bytes"
 )
 
@@ -37,37 +38,39 @@ type PasswordVerifier [32]byte
 type Key [32]byte
 type SessionKey [40]byte
 
-var LargeSafePrime = LargeSafePrimeValue {
-	0x89, 0x4b, 0x64, 0x5e, 0x89, 0xe1, 0x53, 0x5b,
-    0xbd, 0xad, 0x5b, 0x8b, 0x29, 0x06, 0x50, 0x53,
-    0x08, 0x01, 0xb1, 0x8e, 0xbf, 0xbf, 0x5e, 0x8f,
-    0xab, 0x3c, 0x82, 0x87, 0x2a, 0x3e, 0x9b, 0xb7,
+var LargeSafePrime = []byte {
+	0xb7, 0x9b, 0x3e, 0x2a, 0x87, 0x82, 0x3c, 0xab,
+	0x8f, 0x5e, 0xbf, 0xbf, 0x8e, 0xb1, 0x1, 0x8,
+	0x53, 0x50, 0x6, 0x29, 0x8b, 0x5b, 0xad, 0xbd,
+	0x5b, 0x53, 0xe1, 0x89, 0x5e, 0x64, 0x4b, 0x89,
 }
 
-var Generator = big.NewInt(7)
+var N = bigint.FromBytes(bytes.Reverse(LargeSafePrime))
+var G = big.NewInt(7)
 var K = big.NewInt(3)
 
-func CalculatePasswordVerifier() PasswordVerifier {
-	panic("")
-}
-
-func CalculateX(
+func CalculatePasswordVerifier(
 	username string,
 	password string,
 	salt []byte,
 ) []byte {
-	interim := sha1.Sum([]byte(strings.ToUpper(username) + ":" + strings.ToUpper(password)))
-	x := sha1.Sum(slices.Concat(salt, interim[:]))
+	x := bigint.FromBytes(CalculateX(username, password, salt))
+	v := bigint.New().Exp(G, x, N)
 
-	return bytes.Reverse(x[:])
+	return bigint.ToBytesLE(v, 32)
 }
 
-func CalculateU() [20]byte {
-	panic("")
-}
+func CalculateServerPublicKey(
+	verifier []byte,
+	serverPrivateKey []byte,
+) []byte {
+	v := bigint.FromBytes(verifier)
+	b := bigint.FromBytes(serverPrivateKey)
 
-func CalculateServerPublicKey() [32]byte {
-	panic("")
+	kv := bigint.New().Mul(K, v)
+	pub := bigint.New().Exp(G, b, N)
+
+	return bigint.ToBytesLE(pub.Add(pub, kv).Mod(pub, N), 32)
 }
 
 func CalculateClientPublicKey() [32]byte {
@@ -99,6 +102,21 @@ func CalculateClientProof() [20]byte {
 }
 
 func CalculateReconnectProof() [20]byte {
+	panic("")
+}
+
+func CalculateX(
+	username string,
+	password string,
+	salt []byte,
+) []byte {
+	interim := sha1.Sum([]byte(strings.ToUpper(username) + ":" + strings.ToUpper(password)))
+	x := sha1.Sum(slices.Concat(salt, interim[:]))
+
+	return bytes.Reverse(x[:])
+}
+
+func CalculateU() []byte {
 	panic("")
 }
 
