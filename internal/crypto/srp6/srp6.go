@@ -1,6 +1,13 @@
 package crypto
 
-import "math/big"
+import (
+	"crypto/sha1"
+	"math/big"
+	"slices"
+	"strings"
+
+	"github.com/davidaaronburns/voidcore/internal/bytes"
+)
 
 /*
 SRP6: https://datatracker.ietf.org/doc/html/rfc2945
@@ -22,6 +29,8 @@ S : S Key
 K : Session Key
 */
 
+type ReconnectSeedData [16]byte
+type ProofValue [20]byte
 type LargeSafePrimeValue [32]byte
 type Salt [32]byte
 type PasswordVerifier [32]byte
@@ -42,8 +51,15 @@ func CalculatePasswordVerifier() PasswordVerifier {
 	panic("")
 }
 
-func CalculateX() [20]byte {
-	panic("")
+func CalculateX(
+	username string,
+	password string,
+	salt []byte,
+) []byte {
+	interim := sha1.Sum([]byte(strings.ToUpper(username) + ":" + strings.ToUpper(password)))
+	x := sha1.Sum(slices.Concat(salt, interim[:]))
+
+	return bytes.Reverse(x[:])
 }
 
 func CalculateU() [20]byte {

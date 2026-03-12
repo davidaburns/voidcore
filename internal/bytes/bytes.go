@@ -1,5 +1,7 @@
 package bytes
 
+import "math/big"
+
 func PadLeft(bytes []byte, length int) []byte {
 	n := len(bytes)
 	if n >= length {
@@ -33,4 +35,12 @@ func Reverse(bytes []byte) []byte {
 	}
 
 	return ret
+}
+
+func ToBigInt(bytes []byte) *big.Int {
+	return big.NewInt(0).SetBytes(Reverse(bytes))
+}
+
+func BigIntToBytes(bigInt *big.Int, padding int) []byte {
+	return Reverse(PadLeft(bigInt.Bytes(), padding))
 }
