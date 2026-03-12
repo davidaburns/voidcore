@@ -116,8 +116,12 @@ func CalculateX(
 	return bytes.Reverse(x[:])
 }
 
-func CalculateU() []byte {
-	panic("")
+func CalculateU(
+	clientPublicKey []byte,
+	serverPublicKey []byte,
+) []byte {
+	u := sha1.Sum(slices.Concat(clientPublicKey, serverPublicKey))
+	return bytes.Reverse(u[:])
 }
 
 func CalculateInterleave() [40]byte {

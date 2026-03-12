@@ -2,6 +2,7 @@ package test
 
 import (
 	"bufio"
+	"encoding/csv"
 	"encoding/hex"
 	"os"
 	"strings"
@@ -30,6 +31,22 @@ func LoadSrp6TestFile(path string) [][]string {
 	}
 
 	return data
+}
+
+func LoadCsvFile(path string) [][]string {
+	f, err := os.Open(path)
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+
+	reader := csv.NewReader(f)
+	records, err := reader.ReadAll()
+	if err != nil {
+		panic(err)
+	}
+
+	return records
 }
 
 func DecodeHexString(s string) []byte {
