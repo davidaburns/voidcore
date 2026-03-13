@@ -73,3 +73,18 @@ func TestCalculateU(t *testing.T) {
 		}
 	})
 }
+
+func TestCalculateInterleave(t *testing.T) {
+	t.Run("calculate_interleaved.csv", func(t *testing.T) {
+		data := test.LoadCsvFile("test_data/calculate_interleaved.csv")
+		for i, row := range data[:1] {
+			sKey := test.DecodeHexString(row[0])
+			expected := test.DecodeHexString(row[1])
+
+			got := CalculateInterleave(sKey)
+			if !bytes.Equal(got, expected) {
+				t.Errorf("row %d: got %x, expected %x", i, got, expected)
+			}
+		}
+	})
+}

@@ -124,14 +124,38 @@ func CalculateU(
 	return bytes.Reverse(u[:])
 }
 
-func CalculateInterleave() [40]byte {
-	panic("")
+func CalculateInterleave(sKey []byte) []byte {
+	split := splitSKey(sKey)
+	var e []byte
+	var f []byte
+	for i, elem := range split {
+		if i % 2 == 0 {
+			e = append(e, elem)
+		} else {
+			f = append(f, elem)
+		}
+	}
+
+	g := sha1.Sum(e)
+	h := sha1.Sum(f)
+
+	sessionKey := make([]byte, 40)
+	for i := 0; i < 20; i++ {
+		sessionKey[i*2] = g[i]
+		sessionKey[(i*2)+1] = h[i]
+	}
+
+	return sessionKey
 }
 
 func CalculateXorHash() [20]byte {
 	panic("")
 }
 
-func splitSKey() []byte {
-	panic("")
+func splitSKey(key []byte) []byte {
+	for len(key) > 0 && key[0] == 0 {
+		key = key[2:]
+	}
+
+	return key
 }
