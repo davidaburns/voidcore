@@ -1,0 +1,66 @@
+package buildinfo
+
+import (
+	"github.com/davidaaronburns/voidcore/cmd/authserver/db"
+	"github.com/davidaaronburns/voidcore/internal/caching"
+	"github.com/davidaaronburns/voidcore/internal/database"
+)
+
+const buildInfoCacheKey string = "build_info"
+
+type BuildInfo struct {
+	Build          uint32 `db:"build"`
+	MajorVersion   *uint32 `db:"majorversion"`
+	MinorVersion   *uint32 `db:"minorversion"`
+	BugfixVersion  *uint32 `db:"bugfixversion"`
+	HotfixVersion  *string `db:"hotfixversion"`
+	Platform       string `db:"platform"`
+	ExecutableHash []byte `db:"executablehash"`
+}
+
+type BuildInfoService struct {
+	db    *database.DatabaseClient
+	cache caching.Cache
+}
+
+func NewBuildInfoService(db *database.DatabaseClient, cache caching.Cache) *BuildInfoService {
+	return &BuildInfoService{
+		db,
+		cache,
+	}
+}
+
+func (bi *BuildInfoService) PopulateCache() error {
+	builds, err := bi.getMany()
+	if err != nil {
+		return err
+	}
+
+	bi.cache.Set(buildInfoCacheKey, builds)
+	return nil
+}
+
+func (bi *BuildInfoService) Get() ([]BuildInfo, error) {
+	if item, exists := bi.cache.Get(buildInfoCacheKey); exists {
+		if results, ok := item.([]BuildInfo); ok {
+			return results, nil
+		}
+	}
+
+	builds, err := bi.getMany()
+	if err != nil {
+		return nil, err
+	}
+
+	bi.cache.Set(buildInfoCacheKey, builds)
+	return builds, nil
+}
+
+func (bi *BuildInfoService) getMany() ([]BuildInfo, error) {
+	var results []BuildInfo
+	if err := bi.db.QueryPrepared(db.AuthSelectBuildInfo, &results); err != nil {
+		return nil, err
+	}
+
+	return results, nil
+}

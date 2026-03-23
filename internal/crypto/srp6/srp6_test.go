@@ -18,7 +18,7 @@ func TestSRP6(t *testing.T) {
 			expected := test.DecodeHexString(row[3])
 
 			got := CalculateX(username, password, salt)
-			if  !bytes.Equal(got, expected) {
+			if !bytes.Equal(got, expected) {
 				t.Errorf("row %d: got %x, expected %x", i, got, expected)
 			}
 		}

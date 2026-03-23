@@ -5,17 +5,22 @@ import (
 	"fmt"
 	"net/url"
 
+	buildinfo "github.com/davidaaronburns/voidcore/cmd/authserver/build_info"
+	"github.com/davidaaronburns/voidcore/cmd/authserver/db"
 	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
+	"github.com/davidaaronburns/voidcore/internal/caching"
 	"github.com/davidaaronburns/voidcore/internal/database"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/davidaaronburns/voidcore/internal/server"
 )
 
 type AuthServer struct {
-	config *Config
-	db     *database.DatabaseClient
-	ctx    context.Context
-	log    *logger.Logger
+	config           *Config
+	db               *database.DatabaseClient
+	cache            caching.Cache
+	ctx              context.Context
+	log              *logger.Logger
+	buildInfoService *buildinfo.BuildInfoService
 }
 
 func NewAuthServer(config *Config, ctx context.Context, log *logger.Logger) *AuthServer {
@@ -29,6 +34,12 @@ func NewAuthServer(config *Config, ctx context.Context, log *logger.Logger) *Aut
 func (as *AuthServer) Initialize() error {
 	if err := as.initializeDatabase(); err != nil {
 		return fmt.Errorf("failed to initialize database: %v", err)
+	}
+	if err := as.initializeCache(); err != nil {
+		return fmt.Errorf("failed to initialize cache: %v", err)
+	}
+	if err := as.initializeServices(); err != nil {
+		return fmt.Errorf("failed to initialize auth server services: %v", err)
 	}
 
 	return nil
@@ -54,38 +65,56 @@ func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) erro
 }
 
 func (as *AuthServer) initializeDatabase() error {
-	as.log.Infof("Initializing database connection")
+	as.log.Info("Initializing database connection")
 	dbUrl, err := url.Parse(as.config.Database.Server)
 	if err != nil {
 		return fmt.Errorf("failed to parse database url: %v", err)
 	}
 
-	as.log.Infof("Checking if database exists")
+	as.log.Info("Checking if database exists")
 	exists, err := database.DatabaseExists(as.ctx, dbUrl.String(), as.log)
 	if err != nil {
 		return fmt.Errorf("failed to check if database exists: %v", err)
 	}
 	if !exists {
-		as.log.Infof("Database does not exist, creating now")
+		as.log.Info("Database does not exist, creating now")
 		if err = database.CreateDatabase(as.ctx, dbUrl.String(), as.log); err != nil {
 			return fmt.Errorf("failed to create database: %v", err)
 		}
 	}
 
-	as.log.Infof("Connecting to database")
+	as.log.Info("Connecting to database")
 	as.db, err = database.OpenDatabaseClient(dbUrl.String(), as.ctx, as.log)
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %v", err)
 	}
 
-	as.log.Infof("Performing any needed database migrations")
-	if err = as.db.PerformMigrations(migrations); err != nil {
+	as.log.Info("Performing any needed database migrations")
+	if err = as.db.PerformMigrations(db.Migrations); err != nil {
 		return fmt.Errorf("failed to perform database migrations: %v", err)
 	}
 
-	as.log.Infof("Preparing queries")
-	if err = as.db.PrepareStatementMany(queryPaths, queries); err != nil {
+	as.log.Info("Preparing queries")
+	if err = as.db.PrepareStatementMany(db.QueryPaths, db.Queries); err != nil {
 		return fmt.Errorf("failed to prepare queries: %v", err)
+	}
+
+	return nil
+}
+
+func (as *AuthServer) initializeCache() error {
+	as.log.Info("Initializing cache")
+	as.cache = caching.NewInMemoryCache()
+	return nil
+}
+
+func (as *AuthServer) initializeServices() error {
+	as.log.Info("Initializing auth server services")
+
+	as.log.Info("Initializing and loading build info from database")
+	as.buildInfoService = buildinfo.NewBuildInfoService(as.db, as.cache)
+	if err := as.buildInfoService.PopulateCache(); err != nil {
+		return fmt.Errorf("failed to populate build info cache: %v", err)
 	}
 
 	return nil
