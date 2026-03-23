@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"net/url"
 
-	buildinfo "github.com/davidaaronburns/voidcore/cmd/authserver/build_info"
-	"github.com/davidaaronburns/voidcore/cmd/authserver/db"
 	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
+	buildinfo "github.com/davidaaronburns/voidcore/internal/build_info"
 	"github.com/davidaaronburns/voidcore/internal/caching"
 	"github.com/davidaaronburns/voidcore/internal/database"
+	authdb "github.com/davidaaronburns/voidcore/internal/database/auth"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/davidaaronburns/voidcore/internal/server"
 )
@@ -90,12 +90,12 @@ func (as *AuthServer) initializeDatabase() error {
 	}
 
 	as.log.Info("Performing any needed database migrations")
-	if err = as.db.PerformMigrations(db.Migrations); err != nil {
+	if err = as.db.PerformMigrations(authdb.Migrations); err != nil {
 		return fmt.Errorf("failed to perform database migrations: %v", err)
 	}
 
 	as.log.Info("Preparing queries")
-	if err = as.db.PrepareStatementMany(db.QueryPaths, db.Queries); err != nil {
+	if err = as.db.PrepareStatementMany(authdb.QueryPaths, authdb.Queries); err != nil {
 		return fmt.Errorf("failed to prepare queries: %v", err)
 	}
 

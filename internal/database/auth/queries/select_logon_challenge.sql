@@ -1,5 +1,13 @@
 SELECT
-    a.id, a.username, a.locked::INT::BOOLEAN, a.lock_country, a.last_ip, a.failed_logins, a.totp_secret, a.salt, a.verifier,
+    a.id,
+    a.username,
+    a.locked::INT::BOOLEAN,
+    a.lock_country,
+    a.last_ip,
+    a.failed_logins,
+    a.totp_secret,
+    a.salt,
+    a.verifier,
     (ab.unbandate > EXTRACT(EPOCH FROM NOW()) OR ab.unbandate=ab.bandate) AS is_banned,
     (ab.unbandate=ab.bandate) AS is_banned_permanently,
     aa.security_level

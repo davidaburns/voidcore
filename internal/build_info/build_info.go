@@ -1,9 +1,9 @@
 package buildinfo
 
 import (
-	"github.com/davidaaronburns/voidcore/cmd/authserver/db"
 	"github.com/davidaaronburns/voidcore/internal/caching"
 	"github.com/davidaaronburns/voidcore/internal/database"
+	authdb "github.com/davidaaronburns/voidcore/internal/database/auth"
 )
 
 const buildInfoCacheKey string = "build_info"
@@ -58,7 +58,7 @@ func (bi *BuildInfoService) Get() ([]BuildInfo, error) {
 
 func (bi *BuildInfoService) getMany() ([]BuildInfo, error) {
 	var results []BuildInfo
-	if err := bi.db.QueryPrepared(db.AuthSelectBuildInfo, &results); err != nil {
+	if err := bi.db.QueryPrepared(authdb.AuthSelectBuildInfo, &results); err != nil {
 		return nil, err
 	}
 
