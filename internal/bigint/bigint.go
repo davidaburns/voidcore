@@ -14,6 +14,10 @@ func FromBytes(b []byte) *big.Int {
 	return new(big.Int).SetBytes(b)
 }
 
+func FromBytesLE(b []byte) *big.Int {
+	return new(big.Int).SetBytes(bytes.Reverse(b))
+}
+
 func ToBytes(bigInt *big.Int, padding int) []byte {
 	return bytes.PadLeft(bigInt.Bytes(), padding)
 }

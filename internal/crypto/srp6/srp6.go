@@ -54,7 +54,7 @@ func CalculatePasswordVerifier(
 	password string,
 	salt []byte,
 ) []byte {
-	x := bigint.FromBytes(CalculateX(username, password, salt))
+	x := bigint.FromBytesLE(CalculateX(username, password, salt))
 	v := bigint.New().Exp(G, x, N)
 
 	return bigint.ToBytesLE(v, 32)
@@ -64,8 +64,8 @@ func CalculateServerPublicKey(
 	verifier []byte,
 	serverPrivateKey []byte,
 ) []byte {
-	v := bigint.FromBytes(verifier)
-	b := bigint.FromBytes(serverPrivateKey)
+	v := bigint.FromBytesLE(verifier)
+	b := bigint.FromBytesLE(serverPrivateKey)
 
 	kv := bigint.New().Mul(K, v)
 	pub := bigint.New().Exp(G, b, N)
@@ -81,8 +81,34 @@ func CalculateClientSKey() [32]byte {
 	panic("")
 }
 
-func CalculateServerSKey() [32]byte {
-	panic("")
+func CalculateServerSKey(
+	clientPublicKey []byte,
+	passwordVerifier []byte,
+	u []byte,
+	serverPrivateKey []byte,
+) []byte {
+	S := bigint.New().Exp(
+		bigint.FromBytesLE(passwordVerifier),
+		bigint.FromBytesLE(u),
+		N,
+	)
+
+	S.Mul(S, bigint.FromBytesLE(clientPublicKey))
+	S.Exp(S, bigint.FromBytesLE(serverPrivateKey), N)
+
+	return bigint.ToBytesLE(S, 32)
+}
+
+func CalculateSessionKey(
+	clientPublicKey []byte,
+	serverPublicKey []byte,
+	passwordVerifier []byte,
+	serverPrivateKey []byte,
+) []byte {
+	u := CalculateU(clientPublicKey, serverPublicKey)
+	S := CalculateServerSKey(clientPublicKey, passwordVerifier, u, serverPrivateKey)
+
+	return CalculateInterleave(S)
 }
 
 func CalculateServerSessionKey() [40]byte {
@@ -113,7 +139,7 @@ func CalculateX(
 	interim := sha1.Sum([]byte(strings.ToUpper(username) + ":" + strings.ToUpper(password)))
 	x := sha1.Sum(slices.Concat(salt, interim[:]))
 
-	return bytes.Reverse(x[:])
+	return x[:]
 }
 
 func CalculateU(
@@ -121,7 +147,7 @@ func CalculateU(
 	serverPublicKey []byte,
 ) []byte {
 	u := sha1.Sum(slices.Concat(clientPublicKey, serverPublicKey))
-	return bytes.Reverse(u[:])
+	return u[:]
 }
 
 func CalculateInterleave(sKey []byte) []byte {
@@ -140,7 +166,7 @@ func CalculateInterleave(sKey []byte) []byte {
 	h := sha1.Sum(f)
 
 	sessionKey := make([]byte, 40)
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		sessionKey[i*2] = g[i]
 		sessionKey[(i*2)+1] = h[i]
 	}
