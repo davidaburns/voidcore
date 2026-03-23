@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/davidaaronburns/voidcore/internal/test"
@@ -105,6 +106,71 @@ func TestSRP6(t *testing.T) {
 			serverPublicKey := CalculateServerPublicKey(passwordVerifier, serverPrivateKey)
 
 			got := CalculateSessionKey(clientPublicKey, serverPublicKey, passwordVerifier, serverPrivateKey)
+			if !bytes.Equal(got, expected) {
+				t.Errorf("row %d: got %x, expected %x", i, got, expected)
+			}
+		}
+	})
+
+	t.Run("calculate_client_proof.csv", func(t *testing.T) {
+		data := test.LoadCsvFile("test_data/calculate_client_proof.csv")
+		for i, row := range data[:1] {
+			username := row[0]
+			salt := test.DecodeHexString(row[1])
+			clientPublicKey := test.DecodeHexString(row[2])
+			serverPublicKey := test.DecodeHexString(row[3])
+			sessionKey := test.DecodeHexString(row[4])
+			expected := test.DecodeHexString(row[5])
+
+			got := CalculateClientProof(username, salt, clientPublicKey, serverPublicKey, sessionKey)
+			if !bytes.Equal(got, expected) {
+				t.Errorf("row %d: got %x, expected %x", i, got, expected)
+			}
+		}
+	})
+
+	t.Run("calculate_client_proof.csv - username is case sensitive", func(t *testing.T) {
+		data := test.LoadCsvFile("test_data/calculate_client_proof.csv")
+		for i, row := range data[:1] {
+			username := row[0]
+			salt := test.DecodeHexString(row[1])
+			clientPublicKey := test.DecodeHexString(row[2])
+			serverPublicKey := test.DecodeHexString(row[3])
+			sessionKey := test.DecodeHexString(row[4])
+
+			first := CalculateClientProof(strings.ToLower(username), salt, clientPublicKey, serverPublicKey, sessionKey)
+			second := CalculateClientProof(strings.ToUpper(username), salt, clientPublicKey, serverPublicKey, sessionKey)
+			if !bytes.Equal(first, second) {
+				t.Errorf("row %d: got %x, expected %x", i, first, second)
+			}
+		}
+	})
+
+	t.Run("calculate_server_proof.csv", func(t *testing.T) {
+		data := test.LoadCsvFile("test_data/calculate_server_proof.csv")
+		for i, row := range data {
+			clientPublicKey := test.DecodeHexString(row[0])
+			clientProof := test.DecodeHexString(row[1])
+			sessionKey := test.DecodeHexString(row[2])
+			expected := test.DecodeHexString(row[3])
+
+			got := CalculateServerProof(clientPublicKey, clientProof, sessionKey)
+			if !bytes.Equal(got, expected) {
+				t.Errorf("row %d: got %x, expected %x", i, got, expected)
+			}
+		}
+	})
+
+	t.Run("calculate_reconnect_proof.csv", func(t *testing.T) {
+		data := test.LoadCsvFile("test_data/calculate_reconnect_proof.csv")
+		for i, row := range data {
+			username := row[0]
+			clientData := test.DecodeHexString(row[1])
+			serverData := test.DecodeHexString(row[2])
+			sessionKey := test.DecodeHexString(row[3])
+			expected := test.DecodeHexString(row[4])
+
+			got := CalculateReconnectProof(username, clientData, serverData, sessionKey)
 			if !bytes.Equal(got, expected) {
 				t.Errorf("row %d: got %x, expected %x", i, got, expected)
 			}

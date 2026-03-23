@@ -38,16 +38,25 @@ type PasswordVerifier [32]byte
 type Key [32]byte
 type SessionKey [40]byte
 
-var LargeSafePrime = []byte {
-	0xb7, 0x9b, 0x3e, 0x2a, 0x87, 0x82, 0x3c, 0xab,
-	0x8f, 0x5e, 0xbf, 0xbf, 0x8e, 0xb1, 0x1, 0x8,
-	0x53, 0x50, 0x6, 0x29, 0x8b, 0x5b, 0xad, 0xbd,
-	0x5b, 0x53, 0xe1, 0x89, 0x5e, 0x64, 0x4b, 0x89,
-}
+var (
+	LargeSafePrime = []byte {
+		0xb7, 0x9b, 0x3e, 0x2a, 0x87, 0x82, 0x3c, 0xab,
+		0x8f, 0x5e, 0xbf, 0xbf, 0x8e, 0xb1, 0x1, 0x8,
+		0x53, 0x50, 0x6, 0x29, 0x8b, 0x5b, 0xad, 0xbd,
+		0x5b, 0x53, 0xe1, 0x89, 0x5e, 0x64, 0x4b, 0x89,
+	}
 
-var N = bigint.FromBytes(bytes.Reverse(LargeSafePrime))
-var G = big.NewInt(7)
-var K = big.NewInt(3)
+	XorHash = []byte {
+		0xDD, 0x7B, 0xB0, 0x3A, 0x38, 0xAC, 0x73, 0x11,
+		0x03, 0x98, 0x7C, 0x5A, 0x50, 0x6F, 0xCA, 0x96,
+		0x6C, 0x7B, 0xC2, 0xA7,
+	}
+
+	N = bigint.FromBytes(bytes.Reverse(LargeSafePrime))
+	G = big.NewInt(7)
+	K = big.NewInt(3)
+)
+
 
 func CalculatePasswordVerifier(
 	username string,
@@ -71,14 +80,6 @@ func CalculateServerPublicKey(
 	pub := bigint.New().Exp(G, b, N)
 
 	return bigint.ToBytesLE(pub.Add(pub, kv).Mod(pub, N), 32)
-}
-
-func CalculateClientPublicKey() [32]byte {
-	panic("")
-}
-
-func CalculateClientSKey() [32]byte {
-	panic("")
 }
 
 func CalculateServerSKey(
@@ -111,24 +112,52 @@ func CalculateSessionKey(
 	return CalculateInterleave(S)
 }
 
-func CalculateServerSessionKey() [40]byte {
-	panic("")
+func CalculateServerProof(
+	clientPublicKey []byte,
+	clientProof []byte,
+	sessionKey []byte,
+) []byte {
+	h := sha1.New()
+	h.Write(clientPublicKey)
+	h.Write(clientProof)
+	h.Write(sessionKey)
+
+	return h.Sum(nil)
 }
 
-func CalculateClientSessionKey() [40]byte {
-	panic("")
+func CalculateClientProof(
+	username string,
+	salt []byte,
+	clientPublicKey []byte,
+	serverPublicKey []byte,
+	sessionKey []byte,
+) []byte {
+	hashedUsername := sha1.Sum([]byte(strings.ToUpper(username)))
+
+	h := sha1.New()
+	h.Write(XorHash)
+	h.Write(hashedUsername[:])
+	h.Write(salt)
+	h.Write(clientPublicKey)
+	h.Write(serverPublicKey)
+	h.Write(sessionKey)
+
+	return h.Sum(nil)
 }
 
-func CalculateServerProof() [20]byte {
-	panic("")
-}
+func CalculateReconnectProof(
+	username string,
+	clientData []byte,
+	serverData []byte,
+	sessionKey []byte,
+) []byte {
+	h := sha1.New()
+	h.Write([]byte(strings.ToUpper(username)))
+	h.Write(clientData)
+	h.Write(serverData)
+	h.Write(sessionKey)
 
-func CalculateClientProof() [20]byte {
-	panic("")
-}
-
-func CalculateReconnectProof() [20]byte {
-	panic("")
+	return h.Sum(nil)
 }
 
 func CalculateX(
@@ -172,10 +201,6 @@ func CalculateInterleave(sKey []byte) []byte {
 	}
 
 	return sessionKey
-}
-
-func CalculateXorHash() [20]byte {
-	panic("")
 }
 
 func splitSKey(key []byte) []byte {

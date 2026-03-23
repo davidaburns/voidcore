@@ -34,6 +34,25 @@ func (as *AuthServer) Initialize() error {
 	return nil
 }
 
+func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) error {
+	if len(bytes) == 0 {
+		return fmt.Errorf("invalid length for bytes: %v", len(bytes))
+	}
+
+	op := packets.PacketOpcode(bytes[0])
+	switch op {
+	case packets.OpCmdAuthLogonChallenge:
+		pkt, err := packets.DecodeCmdAuthLogonChallengeClient(bytes)
+		if err != nil {
+			return fmt.Errorf("failed to decode packet %s: %v", op, err)
+		}
+
+		as.log.Infof("%v", pkt)
+	}
+
+	return nil
+}
+
 func (as *AuthServer) initializeDatabase() error {
 	as.log.Infof("Initializing database connection")
 	dbUrl, err := url.Parse(as.config.Database.Server)
@@ -67,25 +86,6 @@ func (as *AuthServer) initializeDatabase() error {
 	as.log.Infof("Preparing queries")
 	if err = as.db.PrepareStatementMany(queryPaths, queries); err != nil {
 		return fmt.Errorf("failed to prepare queries: %v", err)
-	}
-
-	return nil
-}
-
-func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) error {
-	if len(bytes) == 0 {
-		return fmt.Errorf("invalid length for bytes: %v", len(bytes))
-	}
-
-	op := packets.PacketOpcode(bytes[0])
-	switch op {
-	case packets.OpCmdAuthLogonChallenge:
-		pkt, err := packets.DecodeCmdAuthLogonChallengeClient(bytes)
-		if err != nil {
-			return fmt.Errorf("failed to decode packet %s: %v", op, err)
-		}
-
-		as.log.Infof("%v", pkt)
 	}
 
 	return nil
