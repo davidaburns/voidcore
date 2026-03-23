@@ -9,13 +9,13 @@ import (
 const buildInfoCacheKey string = "build_info"
 
 type BuildInfo struct {
-	Build          uint32 `db:"build"`
+	Build          uint32  `db:"build"`
 	MajorVersion   *uint32 `db:"majorversion"`
 	MinorVersion   *uint32 `db:"minorversion"`
 	BugfixVersion  *uint32 `db:"bugfixversion"`
 	HotfixVersion  *string `db:"hotfixversion"`
-	Platform       string `db:"platform"`
-	ExecutableHash []byte `db:"executablehash"`
+	Platform       string  `db:"platform"`
+	ExecutableHash []byte  `db:"executablehash"`
 }
 
 type BuildInfoService struct {
