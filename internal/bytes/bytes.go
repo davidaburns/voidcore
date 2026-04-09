@@ -1,5 +1,7 @@
 package bytes
 
+import "crypto/rand"
+
 func PadLeft(bytes []byte, length int) []byte {
 	n := len(bytes)
 	if n >= length {
@@ -33,4 +35,13 @@ func Reverse(bytes []byte) []byte {
 	}
 
 	return ret
+}
+
+func GenerateRandom(n int) ([]byte, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+
+	return b, nil
 }

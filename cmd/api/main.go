@@ -5,11 +5,15 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/davidaaronburns/voidcore/build"
+	"github.com/davidaaronburns/voidcore/cmd/api/middleware"
+	"github.com/davidaaronburns/voidcore/cmd/api/routes"
+	"github.com/davidaaronburns/voidcore/internal/database"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/gin-gonic/gin"
 	sloggin "github.com/samber/slog-gin"
@@ -27,29 +31,24 @@ func main() {
 	log.Info("Voidcore Rest API")
 	log.Infof("Version: %v", build.String())
 
+	log.Info("Loading configuration")
 	conf, err := LoadConfig("./api.conf.toml")
 	if err != nil {
 		log.Fatalf("Failed to load config file: %v", err)
 	}
 
-	gin.SetMode(gin.ReleaseMode)
+	db, err := setupDatabase(conf, log, ctx)
+	router := setupRouter(log, db)
 
-	router := gin.New()
-	router.Use(sloggin.New(log.Logger()))
-
-	router.GET("/ping", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"message": "pong",
-		})
-	})
-
+	addr := fmt.Sprintf("%s:%d", conf.Host.Host, conf.Host.Port)
 	server := &http.Server {
-		Addr: fmt.Sprintf("%s:%d", conf.Host.Host, conf.Host.Port),
+		Addr: addr,
 		Handler: router,
 		ReadHeaderTimeout: time.Second * 5,
 	}
 
 	go func() {
+		log.Infof("Listening on %v, press Ctrl+C to stop server", addr)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("listen: %s", err)
 		}
@@ -68,4 +67,31 @@ func main() {
 	}
 
 	log.Info("Server stopping")
+}
+
+func setupDatabase(config *Config, log *logger.Logger, ctx context.Context) (*database.DatabaseClient, error) {
+	log.Info("Initializing database connection")
+	dbUrl, err := url.Parse(config.Database.Server)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse database url: %v", err)
+	}
+
+	log.Info("Attempting to connect to database")
+	return database.OpenDatabaseClient(dbUrl.String(), ctx, log)
+}
+
+func setupRouter(log *logger.Logger, db *database.DatabaseClient) *gin.Engine {
+	gin.SetMode(gin.ReleaseMode)
+
+	router := gin.New()
+
+	log.Info("Setting up router middleware")
+	router.Use(sloggin.New(log.Logger()))
+	router.Use(middleware.RecoveryMiddleware(log))
+	router.Use(middleware.CorsMiddleware())
+
+	log.Info("Setting up controller routes")
+	routes.SetupRoutes(router, log, db)
+
+	return router
 }
