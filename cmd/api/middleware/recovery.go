@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/davidaaronburns/voidcore/cmd/api/utilities"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/gin-gonic/gin"
 )
@@ -13,11 +14,7 @@ func RecoveryMiddleware(log *logger.Logger) gin.HandlerFunc {
 		defer func() {
 			if err := recover(); err != nil {
 				log.Errorf("Unhandled error occurred: %v", err)
-				ctx.JSON(http.StatusInternalServerError, gin.H{
-					"status":  http.StatusInternalServerError,
-					"message": "Internal Server Error",
-					"error":   fmt.Sprintf("%v", err),
-				})
+				utilities.ErrorResponse(ctx, http.StatusInternalServerError, "Internal Server Error", fmt.Errorf("%v", err))
 			}
 		}()
 
