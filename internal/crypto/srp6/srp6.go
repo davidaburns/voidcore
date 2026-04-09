@@ -1,4 +1,4 @@
-package crypto
+package srp6
 
 import (
 	"crypto/sha1"
@@ -30,13 +30,9 @@ S : S Key
 K : Session Key
 */
 
-type ReconnectSeedData [16]byte
-type ProofValue [20]byte
-type LargeSafePrimeValue [32]byte
-type Salt [32]byte
-type PasswordVerifier [32]byte
-type Key [32]byte
-type SessionKey [40]byte
+const (
+	Srp6SaltSize int = 32
+)
 
 var (
 	LargeSafePrime = []byte{

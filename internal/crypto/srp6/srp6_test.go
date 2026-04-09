@@ -1,4 +1,4 @@
-package crypto
+package srp6
 
 import (
 	"bytes"

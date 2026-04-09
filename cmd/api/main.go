@@ -14,6 +14,7 @@ import (
 	"github.com/davidaaronburns/voidcore/cmd/api/middleware"
 	"github.com/davidaaronburns/voidcore/cmd/api/routes"
 	"github.com/davidaaronburns/voidcore/internal/database"
+	apidb "github.com/davidaaronburns/voidcore/internal/database/api"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/gin-gonic/gin"
 	sloggin "github.com/samber/slog-gin"
@@ -41,9 +42,9 @@ func main() {
 	router := setupRouter(log, db)
 
 	addr := fmt.Sprintf("%s:%d", conf.Host.Host, conf.Host.Port)
-	server := &http.Server {
-		Addr: addr,
-		Handler: router,
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           router,
 		ReadHeaderTimeout: time.Second * 5,
 	}
 
@@ -59,7 +60,7 @@ func main() {
 
 	log.Info("Shutting down gracefully, press Ctrl+C again to force shutdown")
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second * 5)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second*5)
 	defer cancel()
 
 	if err := server.Shutdown(ctx); err != nil {
@@ -73,11 +74,18 @@ func setupDatabase(config *Config, log *logger.Logger, ctx context.Context) (*da
 	log.Info("Initializing database connection")
 	dbUrl, err := url.Parse(config.Database.Server)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse database url: %v", err)
+		return nil, err
 	}
 
 	log.Info("Attempting to connect to database")
-	return database.OpenDatabaseClient(dbUrl.String(), ctx, log)
+	db, err := database.OpenDatabaseClient(dbUrl.String(), ctx, log)
+	if err != nil {
+		return nil, err
+	}
+
+	log.Info("Preparing query statements")
+	db.PrepareStatementMany(apidb.QueryPaths, apidb.Queries)
+	return db, nil
 }
 
 func setupRouter(log *logger.Logger, db *database.DatabaseClient) *gin.Engine {
