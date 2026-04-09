@@ -43,6 +43,7 @@ endif
 	docker run --rm \
 		-p 3724:3724 \
 		-p 8085:8085 \
+		-p 8080:8080 \
 		--name $(APP_NAME)-$(bin) \
 		$(DOCKER_IMAGE)-$(bin):$(BUILD_VERSION)
 

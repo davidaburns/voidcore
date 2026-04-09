@@ -21,6 +21,14 @@ func NewLogger(lvl slog.Level) *Logger {
 	}
 }
 
+func (l *Logger) SetAsGlobalDefault() {
+	slog.SetDefault(l.log)
+}
+
+func (l *Logger) Logger() *slog.Logger {
+	return l.log
+}
+
 func (l *Logger) Debug(msg string) {
 	l.log.Debug(msg)
 }
