@@ -55,20 +55,44 @@ func DecodeCmdAuthLogonChallengeClient(bytes []byte) (*CmdAuthLogonChallengeClie
 }
 
 type CmdAuthLogonChallengeServer struct {
-	Opcode            uint8
-	ProtocolVersion   uint8
-	Result            uint8
-	ServerPublicKey   [32]uint8
-	GeneratorLength   uint8
-	Generator         uint8
-	LargeSafePrimeLen uint8
-	LargeSafePrime    []uint8
-	Salt              [32]uint8
-	CrcSalt           [16]uint8
+	Opcode                   uint8
+	ProtocolVersion          uint8
+	Result                   uint8
+	ServerPublicKey          [32]uint8
+	GeneratorLength          uint8
+	Generator                uint8
+	LargeSafePrimeLen        uint8
+	LargeSafePrime           []uint8
+	Salt                     [32]uint8
+	CrcSalt                  [16]uint8
+	SecurityFlags            uint8
+	PinGridSeed              uint32
+	PinSalt                  uint32
+	MatrixCardWidth          uint8
+	MatrixCardHeight         uint8
+	MatrixCardDigitCount     uint8
+	MatrixCardChallengeCount uint8
+	MatrixCardSeed           uint64
+	AuthenticatorRequired    uint8
 }
 
 func (c *CmdAuthLogonChallengeServer) Encode() []byte {
-	return nil
+	var bytes []byte
+	bytes = append(bytes, c.Opcode)
+	bytes = append(bytes, c.ProtocolVersion)
+	bytes = append(bytes, c.Result)
+
+	if c.Result == uint8(WowSuccess) {
+		bytes = append(bytes, c.ServerPublicKey[:]...)
+		bytes = append(bytes, c.GeneratorLength)
+		bytes = append(bytes, c.Generator)
+		bytes = append(bytes, c.LargeSafePrimeLen)
+		bytes = append(bytes, c.LargeSafePrime...)
+		bytes = append(bytes, c.Salt[:]...)
+		bytes = append(bytes, c.CrcSalt[:]...)
+	}
+
+	return bytes
 }
 
 type CmdAuthLogonProofClient struct {

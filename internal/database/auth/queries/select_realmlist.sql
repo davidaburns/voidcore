@@ -2,15 +2,15 @@ SELECT
     id,
     name,
     address,
-    localAddress,
-    localSubnetMask,
+    local_address,
+    local_subnet_mask,
     port,
     icon,
     flag,
     timezone,
-    allowedSecurityLevel,
+    allowed_security_level,
     population,
-    gamebuild
+    gmaebuild
 FROM realmlist
 WHERE flag <> 3
 ORDER BY name
