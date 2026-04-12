@@ -6,8 +6,11 @@ import (
 	"net/url"
 
 	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
+	"github.com/davidaaronburns/voidcore/internal/account"
 	buildinfo "github.com/davidaaronburns/voidcore/internal/build_info"
+	utilbytes "github.com/davidaaronburns/voidcore/internal/bytes"
 	"github.com/davidaaronburns/voidcore/internal/caching"
+	"github.com/davidaaronburns/voidcore/internal/crypto/srp6"
 	"github.com/davidaaronburns/voidcore/internal/database"
 	authdb "github.com/davidaaronburns/voidcore/internal/database/auth"
 	"github.com/davidaaronburns/voidcore/internal/logger"
@@ -21,6 +24,7 @@ type AuthServer struct {
 	ctx              context.Context
 	log              *logger.Logger
 	buildInfoService *buildinfo.BuildInfoService
+	accountService   *account.AccountService
 }
 
 func NewAuthServer(config *Config, ctx context.Context, log *logger.Logger) *AuthServer {
@@ -53,12 +57,12 @@ func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) erro
 	op := packets.PacketOpcode(bytes[0])
 	switch op {
 	case packets.OpCmdAuthLogonChallenge:
-		pkt, err := packets.DecodeCmdAuthLogonChallengeClient(bytes)
-		if err != nil {
-			return fmt.Errorf("failed to decode packet %s: %v", op, err)
-		}
-
-		as.log.Infof("%v", pkt)
+		as.handleCmdAuthLogonChallenge(bytes, ctx)
+	case packets.OpCmdAuthLogonProof:
+		as.handleCmdAuthLogonProof(bytes, ctx)
+	default:
+		as.log.Warnf("Unknown packet opcode: %v", op)
+		as.sendAuthLogonChallengeFailure(packets.WowFailDisconnected, ctx)
 	}
 
 	return nil
@@ -117,5 +121,110 @@ func (as *AuthServer) initializeServices() error {
 		return fmt.Errorf("failed to populate build info cache: %v", err)
 	}
 
+	as.accountService = account.NewAccountService(as.db)
+
 	return nil
+}
+
+func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.ServerContext) error {
+	pkt, err := packets.DecodeCmdAuthLogonChallengeClient(bytes)
+	if err != nil {
+		return fmt.Errorf("failed to decode packet %s: %v", packets.PacketOpcode(pkt.Opcode), err)
+	}
+
+	// NOTE: Remove this once we successfully can handle the packet
+	as.log.Debugf("%v", pkt)
+
+	as.log.Debugf("Obtaining login challenge for account: %v", pkt.AccountName)
+	challenge, err := as.accountService.GetAccountChallenge(pkt.AccountName)
+	if err != nil {
+		as.sendAuthLogonChallengeFailure(packets.WowFailDbBusy, ctx)
+		return err
+	}
+
+	if challenge == nil {
+		as.log.Warnf("Unknown account login attempt, no challenge found for username: %v", pkt.AccountName)
+		as.sendAuthLogonChallengeFailure(packets.WowFailUnknownAccount, ctx)
+		return nil
+	}
+
+	as.log.Debugf("Logon Challenge for account: %v: %v", pkt.AccountName, challenge)
+
+	ip := ctx.Client.Addr()
+	if challenge.Locked && challenge.LastIp != ip.IP.String() {
+		// NOTE: We should probably cast the ip from the database record to a net.TCPAddr since the database only
+		// returns a string and could be malformed
+		as.log.Warnf("Account '%v' is locked to ip '%v', and attempted to login from a different ip '%v'", challenge.Username, challenge.LastIp, ip.IP.String())
+		as.sendAuthLogonChallengeFailure(packets.WowFailLockedEnforced, ctx)
+		return nil
+	}
+
+	if challenge.IsBanned {
+		if challenge.IsBannedPermanently {
+			as.log.Warnf("Banned account '%v' attempted to login from '%v'", challenge.Username, ip.String())
+			as.sendAuthLogonChallengeFailure(packets.WowFailBanned, ctx)
+			return nil
+		} else {
+			as.log.Warnf("Suspended account '%v' attempted to login from '%v'", challenge.Username, ip.String())
+			as.sendAuthLogonChallengeFailure(packets.WowFailSuspended, ctx)
+			return nil
+		}
+	}
+
+	// TODO: TOTP security checking
+
+	// NOTE: Need to store client auth sessions between packets to reference its private key while in the auth flow
+	privateKey, err := utilbytes.GenerateRandom(srp6.PrivateKeySize)
+	if err != nil {
+		as.log.Errorf("Failed to generate server public key for account: '%v': %v", challenge.Username, err)
+		as.sendAuthLogonChallengeFailure(packets.WowFailDisconnected, ctx)
+		return err
+	}
+
+	publicKey := srp6.CalculateServerPublicKey(challenge.Verifier, privateKey)
+	acceptedBuild, err := as.buildInfoService.IsAcceptedBuild(uint32(pkt.Build))
+	if err != nil {
+		as.log.Errorf("Failed to check if client build (%v) is acceptable for account %v: %v", pkt.Build, challenge.Username, err)
+		as.sendAuthLogonChallengeFailure(packets.WowFailDisconnected, ctx)
+		return err
+	}
+
+	if !acceptedBuild {
+		as.log.Warnf("Logon attempt for unaccepted client build (%v) from account %v [%v]", pkt.Build, challenge.Username, ip.String())
+		as.sendAuthLogonChallengeFailure(packets.WowFailVersionInvalid, ctx)
+		return nil
+	}
+
+	resp := packets.CmdAuthLogonChallengeServer {
+		Opcode: uint8(packets.OpCmdAuthLogonChallenge),
+		ProtocolVersion: 0x00,
+		Result: uint8(packets.WowSuccess),
+		ServerPublicKey: publicKey,
+		GeneratorLength: uint8(srp6.GeneratorSize),
+		Generator: uint8(srp6.G.Uint64()),
+		LargeSafePrimeLen: uint8(srp6.LargeSafePrimeSize),
+		LargeSafePrime: srp6.LargeSafePrime,
+		Salt: challenge.Salt,
+		CrcSalt: []byte {0xBA, 0xA3, 0x1E, 0x99, 0xA0, 0x0B, 0x21, 0x57, 0xFC, 0x37, 0x3F, 0xB3, 0x69, 0xCD, 0xD2, 0xF1},
+	}
+
+	respBytes := resp.Encode()
+	ctx.Client.Write(respBytes)
+
+	return nil
+}
+
+func (as *AuthServer) handleCmdAuthLogonProof(bytes []byte, ctx *server.ServerContext) error {
+	return nil
+}
+
+func (as *AuthServer) sendAuthLogonChallengeFailure(result packets.AuthResult, ctx *server.ServerContext) {
+	resp := packets.CmdAuthLogonChallengeServer {
+		Opcode: uint8(packets.OpCmdAuthLogonChallenge),
+		ProtocolVersion: 0x00,
+		Result: uint8(result),
+	}
+
+	bytes := resp.Encode()
+	ctx.Client.Write(bytes)
 }

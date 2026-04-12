@@ -38,7 +38,7 @@ func (ac *AccountController) CreateAccount(ctx *gin.Context) {
 	}
 
 	ac.log.Debugf("Generating srp6 salt for provided username: %v", newAccount.Username)
-	salt, err := bytes.GenerateRandom(srp6.Srp6SaltSize)
+	salt, err := bytes.GenerateRandom(srp6.SaltSize)
 	if err != nil {
 		utilities.ErrorResponse(ctx, http.StatusInternalServerError, "Failed generating SRP6 salt", err)
 		return

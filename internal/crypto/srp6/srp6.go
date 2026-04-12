@@ -31,7 +31,10 @@ K : Session Key
 */
 
 const (
-	Srp6SaltSize int = 32
+	SaltSize int = 32
+	PrivateKeySize int = 32
+	LargeSafePrimeSize int = 32
+	GeneratorSize int = 1
 )
 
 var (

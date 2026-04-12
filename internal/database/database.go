@@ -55,8 +55,7 @@ func (dc *DatabaseClient) QueryRawSingle(dest any, query string, args ...any) er
 
 func (dc *DatabaseClient) QueryRawScalar(query string, args ...any) (any, error) {
 	var result any
-	err := dc.DB.GetContext(dc.ctx, &result, query, args...)
-	if err != nil {
+	if err := dc.DB.GetContext(dc.ctx, &result, query, args...); err != nil {
 		return nil, err
 	}
 

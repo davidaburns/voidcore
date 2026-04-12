@@ -3,6 +3,8 @@ package packets
 import (
 	"encoding/binary"
 	"fmt"
+
+	utilbytes "github.com/davidaaronburns/voidcore/internal/bytes"
 )
 
 type PacketEncoder interface {
@@ -43,9 +45,9 @@ func DecodeCmdAuthLogonChallengeClient(bytes []byte) (*CmdAuthLogonChallengeClie
 	res.VersionMinor = bytes[9]
 	res.VersionPatch = bytes[10]
 	res.Build = binary.LittleEndian.Uint16(bytes[11:13])
-	res.Platform = string(bytes[13:17])
-	res.OS = string(bytes[17:21])
-	res.Locale = string(bytes[21:25])
+	res.Platform = string(utilbytes.Reverse(bytes[13:17]))
+	res.OS = string(utilbytes.Reverse(bytes[17:21]))
+	res.Locale = string(utilbytes.Reverse(bytes[21:25]))
 	res.WorldRegionBias = binary.LittleEndian.Uint32(bytes[25:29])
 	res.IP = binary.BigEndian.Uint32(bytes[29:33])
 	res.AccountNameLength = bytes[33]
@@ -58,22 +60,14 @@ type CmdAuthLogonChallengeServer struct {
 	Opcode                   uint8
 	ProtocolVersion          uint8
 	Result                   uint8
-	ServerPublicKey          [32]uint8
+	ServerPublicKey          []uint8
 	GeneratorLength          uint8
 	Generator                uint8
 	LargeSafePrimeLen        uint8
 	LargeSafePrime           []uint8
-	Salt                     [32]uint8
-	CrcSalt                  [16]uint8
+	Salt                     []uint8
+	CrcSalt                  []uint8
 	SecurityFlags            uint8
-	PinGridSeed              uint32
-	PinSalt                  uint32
-	MatrixCardWidth          uint8
-	MatrixCardHeight         uint8
-	MatrixCardDigitCount     uint8
-	MatrixCardChallengeCount uint8
-	MatrixCardSeed           uint64
-	AuthenticatorRequired    uint8
 }
 
 func (c *CmdAuthLogonChallengeServer) Encode() []byte {
@@ -90,6 +84,22 @@ func (c *CmdAuthLogonChallengeServer) Encode() []byte {
 		bytes = append(bytes, c.LargeSafePrime...)
 		bytes = append(bytes, c.Salt[:]...)
 		bytes = append(bytes, c.CrcSalt[:]...)
+		bytes = append(bytes, c.SecurityFlags)
+
+		// PIN Input
+		if c.SecurityFlags & 0x01 != 0 {
+			bytes = append(bytes, make([]byte, 20)...)
+		}
+
+		// Matrix Input
+		if c.SecurityFlags & 0x02 != 0 {
+			bytes = append(bytes, make([]byte, 12)...)
+		}
+
+		// Security Token Input
+		if c.SecurityFlags & 0x04 != 0 {
+			bytes = append(bytes, 0x01)
+		}
 	}
 
 	return bytes

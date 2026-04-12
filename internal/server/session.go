@@ -21,6 +21,13 @@ type Session struct {
 	log       *logger.Logger
 }
 
+func (s *Session) Addr() *net.TCPAddr {
+	// NOTE: We should probably not just blindly return the attempted cast, but since we're going
+	// to already have the Conn, I am confident that we can just cast it and not worry about error handling.
+	// If this does become an issue down the road, then we will change this
+	return s.Conn.RemoteAddr().(*net.TCPAddr)
+}
+
 func (s *Session) Start() {
 	defer s.Close()
 	defer s.wg.Done()

@@ -56,6 +56,21 @@ func (bi *BuildInfoService) Get() ([]BuildInfo, error) {
 	return builds, nil
 }
 
+func (bi *BuildInfoService) IsAcceptedBuild(build uint32) (bool, error) {
+	builds, err := bi.Get()
+	if err != nil {
+		return false, err
+	}
+
+	for _, b := range builds {
+		if b.Build == build {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
 func (bi *BuildInfoService) getMany() ([]BuildInfo, error) {
 	var results []BuildInfo
 	if err := bi.db.QueryPrepared(authdb.AuthSelectBuildInfo, &results); err != nil {
