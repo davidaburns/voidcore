@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"os/signal"
@@ -24,8 +23,15 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	log := logger.NewLogger(slog.LevelDebug)
-	log.SetAsGlobalDefault()
+	conf, err := LoadConfig("./api.conf.toml")
+	if err != nil {
+		panic(fmt.Sprintf("Failed to load configuration: %v", err))
+	}
+
+	log, err := logger.NewLogger(conf.Logging.Level)
+	if err != nil {
+		panic(fmt.Sprintf("Failed to initialize logger: %v", err))
+	}
 
 	build := build.NewBuildInfo()
 
@@ -33,10 +39,7 @@ func main() {
 	log.Infof("Version: %v", build.String())
 
 	log.Info("Loading configuration")
-	conf, err := LoadConfig("./api.conf.toml")
-	if err != nil {
-		log.Fatalf("Failed to load config file: %v", err)
-	}
+
 
 	db, err := setupDatabase(conf, log, ctx)
 	router := setupRouter(log, db)
