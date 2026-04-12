@@ -12,13 +12,18 @@ type Logger struct {
 	log *slog.Logger
 }
 
-func NewLogger(lvl slog.Level) *Logger {
+func NewLogger(s string) (*Logger, error) {
+	lvl, err := parseLogLevel(s)
+	if err != nil {
+		return nil, err
+	}
+
 	w := os.Stderr
 	return &Logger{
 		log: slog.New(tint.NewHandler(w, &tint.Options{
 			Level: lvl,
 		})),
-	}
+	}, nil
 }
 
 func (l *Logger) SetAsGlobalDefault() {
@@ -69,4 +74,13 @@ func (l *Logger) Fatal(msg string) {
 func (l *Logger) Fatalf(msg string, args ...any) {
 	l.log.Error(fmt.Sprintf(msg, args...))
 	os.Exit(1)
+}
+
+func parseLogLevel(s string) (slog.Level, error) {
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(s)); err != nil {
+		return -1, err
+	}
+
+	return level, nil
 }

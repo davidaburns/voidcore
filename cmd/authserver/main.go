@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"os/signal"
 	"syscall"
 
@@ -18,16 +17,21 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	log := logger.NewLogger(slog.LevelDebug)
+	conf, err := config.LoadConfig("./authserver.conf.toml")
+	if err != nil {
+		panic(fmt.Sprintf("Failed to load config: %v", err))
+	}
+
+	println("Setting logging level: ", conf.Logging.Level)
+	log, err := logger.NewLogger(conf.Logging.Level)
+	if err != nil {
+		panic(fmt.Sprintf("Failed to initialize logger: %v", err))
+	}
+
 	build := build.NewBuildInfo()
 
 	log.Info("Voidcore Auth Server")
 	log.Infof("Version: %v", build.String())
-
-	conf, err := config.LoadConfig("./authserver.conf.toml")
-	if err != nil {
-		log.Fatalf("Failed to load config file: %v", err)
-	}
 
 	server := server.NewServer(ctx, log)
 	defer server.Shutdown()

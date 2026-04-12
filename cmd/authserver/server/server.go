@@ -7,6 +7,7 @@ import (
 
 	"github.com/davidaaronburns/voidcore/cmd/authserver/config"
 	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
+	"github.com/davidaaronburns/voidcore/cmd/authserver/session"
 	"github.com/davidaaronburns/voidcore/internal/account"
 	buildinfo "github.com/davidaaronburns/voidcore/internal/build_info"
 	utilbytes "github.com/davidaaronburns/voidcore/internal/bytes"
@@ -26,6 +27,7 @@ type AuthServer struct {
 	log              *logger.Logger
 	buildInfoService *buildinfo.BuildInfoService
 	accountService   *account.AccountService
+	authSessionService *session.AuthSessionService
 }
 
 func NewAuthServer(config *config.Config, ctx context.Context, log *logger.Logger) *AuthServer {
@@ -58,9 +60,9 @@ func (as *AuthServer) HandlePacket(bytes []byte, ctx *server.ServerContext) erro
 	op := packets.PacketOpcode(bytes[0])
 	switch op {
 	case packets.OpCmdAuthLogonChallenge:
-		as.handleCmdAuthLogonChallenge(bytes, ctx)
+		return as.handleCmdAuthLogonChallenge(bytes, ctx)
 	case packets.OpCmdAuthLogonProof:
-		as.handleCmdAuthLogonProof(bytes, ctx)
+		return as.handleCmdAuthLogonProof(bytes, ctx)
 	default:
 		as.log.Warnf("Unknown packet opcode: %v", op)
 		as.sendAuthLogonChallengeFailure(packets.WowFailDisconnected, ctx)
@@ -123,6 +125,7 @@ func (as *AuthServer) initializeServices() error {
 	}
 
 	as.accountService = account.NewAccountService(as.db)
+	as.authSessionService = session.NewAuthSessionService()
 
 	return nil
 }
@@ -132,9 +135,6 @@ func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.Serv
 	if err != nil {
 		return fmt.Errorf("failed to decode packet %s: %v", packets.PacketOpcode(pkt.Opcode), err)
 	}
-
-	// NOTE: Remove this once we successfully can handle the packet
-	as.log.Debugf("%v", pkt)
 
 	as.log.Debugf("Obtaining login challenge for account: %v", pkt.AccountName)
 	challenge, err := as.accountService.GetAccountChallenge(pkt.AccountName)
@@ -179,6 +179,7 @@ func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.Serv
 	if err != nil {
 		as.log.Errorf("Failed to generate server public key for account: '%v': %v", challenge.Username, err)
 		as.sendAuthLogonChallengeFailure(packets.WowFailDisconnected, ctx)
+
 		return err
 	}
 
@@ -187,6 +188,7 @@ func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.Serv
 	if err != nil {
 		as.log.Errorf("Failed to check if client build (%v) is acceptable for account %v: %v", pkt.Build, challenge.Username, err)
 		as.sendAuthLogonChallengeFailure(packets.WowFailDisconnected, ctx)
+
 		return err
 	}
 
@@ -211,6 +213,8 @@ func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.Serv
 
 	respBytes := resp.Encode()
 	ctx.Client.Write(respBytes)
+
+	as.authSessionService.New(ctx.Client.Id, challenge, privateKey)
 
 	return nil
 }

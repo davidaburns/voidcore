@@ -1,14 +1,16 @@
 package main
 
 import (
-	"log/slog"
-
 	"github.com/davidaaronburns/voidcore/build"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 )
 
 func main() {
-	log := logger.NewLogger(slog.LevelDebug)
+	log, err := logger.NewLogger("DEBUG")
+	if err != nil {
+		panic("Failed to initialize logger")
+	}
+
 	build := build.NewBuildInfo()
 
 	log.Info("Void Core World Server")
