@@ -8,6 +8,8 @@ import (
 	"syscall"
 
 	"github.com/davidaaronburns/voidcore/build"
+	"github.com/davidaaronburns/voidcore/cmd/authserver/config"
+	authserver "github.com/davidaaronburns/voidcore/cmd/authserver/server"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/davidaaronburns/voidcore/internal/server"
 )
@@ -22,7 +24,7 @@ func main() {
 	log.Info("Voidcore Auth Server")
 	log.Infof("Version: %v", build.String())
 
-	conf, err := LoadConfig("./authserver.conf.toml")
+	conf, err := config.LoadConfig("./authserver.conf.toml")
 	if err != nil {
 		log.Fatalf("Failed to load config file: %v", err)
 	}
@@ -30,7 +32,7 @@ func main() {
 	server := server.NewServer(ctx, log)
 	defer server.Shutdown()
 
-	auth := NewAuthServer(conf, ctx, log)
+	auth := authserver.NewAuthServer(conf, ctx, log)
 	if err = auth.Initialize(); err != nil {
 		log.Fatalf("Failed to initialize server: %v", err)
 	}

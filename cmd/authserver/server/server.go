@@ -1,10 +1,11 @@
-package main
+package server
 
 import (
 	"context"
 	"fmt"
 	"net/url"
 
+	"github.com/davidaaronburns/voidcore/cmd/authserver/config"
 	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
 	"github.com/davidaaronburns/voidcore/internal/account"
 	buildinfo "github.com/davidaaronburns/voidcore/internal/build_info"
@@ -18,7 +19,7 @@ import (
 )
 
 type AuthServer struct {
-	config           *Config
+	config           *config.Config
 	db               *database.DatabaseClient
 	cache            caching.Cache
 	ctx              context.Context
@@ -27,7 +28,7 @@ type AuthServer struct {
 	accountService   *account.AccountService
 }
 
-func NewAuthServer(config *Config, ctx context.Context, log *logger.Logger) *AuthServer {
+func NewAuthServer(config *config.Config, ctx context.Context, log *logger.Logger) *AuthServer {
 	return &AuthServer{
 		config: config,
 		ctx:    ctx,
