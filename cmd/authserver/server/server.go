@@ -139,7 +139,6 @@ func (as *AuthServer) initializeServices() error {
 	as.log.Infof("Initializing session service")
 	as.authSessionService = session.NewAuthSessionService()
 
-
 	return nil
 }
 
