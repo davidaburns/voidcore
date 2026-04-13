@@ -16,11 +16,16 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+type preparedStatement struct {
+	Stmt *sqlx.Stmt
+	Query string
+}
+
 type DatabaseClient struct {
 	DB                 *sqlx.DB
 	log                *logger.Logger
 	ctx                context.Context
-	preparedStatements map[string]*sqlx.Stmt
+	preparedStatements map[string]preparedStatement
 }
 
 func OpenDatabaseClient(
@@ -41,7 +46,7 @@ func OpenDatabaseClient(
 		DB:                 db,
 		log:                log,
 		ctx:                ctx,
-		preparedStatements: make(map[string]*sqlx.Stmt),
+		preparedStatements: make(map[string]preparedStatement),
 	}, nil
 }
 
@@ -63,31 +68,31 @@ func (dc *DatabaseClient) QueryRawScalar(query string, args ...any) (any, error)
 }
 
 func (dc *DatabaseClient) QueryPrepared(id string, dest any, args ...any) error {
-	stmt, exists := dc.preparedStatements[id]
+	prepared, exists := dc.preparedStatements[id]
 	if !exists {
 		return fmt.Errorf("query: %v, has not been prepared", id)
 	}
 
-	return stmt.SelectContext(dc.ctx, dest, args...)
+	return prepared.Stmt.SelectContext(dc.ctx, dest, args...)
 }
 
 func (dc *DatabaseClient) QueryPreparedSingle(id string, dest any, args ...any) error {
-	stmt, exists := dc.preparedStatements[id]
+	prepared, exists := dc.preparedStatements[id]
 	if !exists {
 		return fmt.Errorf("query: %v, has not been prepared", id)
 	}
 
-	return stmt.GetContext(dc.ctx, dest, args...)
+	return prepared.Stmt.GetContext(dc.ctx, dest, args...)
 }
 
 func (dc *DatabaseClient) QueryPreparedScalar(id string, args ...any) (any, error) {
 	var result any
-	stmt, exists := dc.preparedStatements[id]
+	prepared, exists := dc.preparedStatements[id]
 	if !exists {
 		return nil, fmt.Errorf("query: %v, has not been prepared", id)
 	}
 
-	err := stmt.GetContext(dc.ctx, &result, args...)
+	err := prepared.Stmt.GetContext(dc.ctx, &result, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -105,12 +110,12 @@ func (dc *DatabaseClient) ExecuteRaw(query string, args ...any) (int64, error) {
 }
 
 func (dc *DatabaseClient) ExecutePrepared(id string, args ...any) (int64, error) {
-	stmt, exists := dc.preparedStatements[id]
+	prepared, exists := dc.preparedStatements[id]
 	if !exists {
 		return -1, fmt.Errorf("query: %v, has not been prepared", id)
 	}
 
-	res, err := stmt.ExecContext(dc.ctx, args...)
+	res, err := prepared.Stmt.ExecContext(dc.ctx, args...)
 	if err != nil {
 		return -1, err
 	}
@@ -125,7 +130,11 @@ func (db *DatabaseClient) PrepareStatement(id string, query string) error {
 		return err
 	}
 
-	db.preparedStatements[id] = stmt
+	db.preparedStatements[id] = preparedStatement {
+		Stmt: stmt,
+		Query: query,
+	}
+
 	return nil
 }
 

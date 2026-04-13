@@ -3,6 +3,7 @@ package packets
 import (
 	"encoding/binary"
 	"fmt"
+	"strings"
 
 	utilbytes "github.com/davidaaronburns/voidcore/internal/bytes"
 )
@@ -46,7 +47,7 @@ func DecodeCmdAuthLogonChallengeClient(bytes []byte) (*CmdAuthLogonChallengeClie
 	res.VersionPatch = bytes[10]
 	res.Build = binary.LittleEndian.Uint16(bytes[11:13])
 	res.Platform = string(utilbytes.Reverse(bytes[13:17]))
-	res.OS = string(utilbytes.Reverse(bytes[17:21]))
+	res.OS = strings.ReplaceAll(string(utilbytes.Reverse(bytes[17:21])), "\x00", "")
 	res.Locale = string(utilbytes.Reverse(bytes[21:25]))
 	res.WorldRegionBias = binary.LittleEndian.Uint32(bytes[25:29])
 	res.IP = binary.BigEndian.Uint32(bytes[29:33])

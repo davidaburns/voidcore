@@ -297,7 +297,7 @@ func (as *AuthServer) handleCmdAuthLogonProof(bytes []byte, ctx *server.ServerCo
 	respBytes := resp.Encode()
 	ctx.Client.Write(respBytes)
 
-	as.db.ExecutePrepared(authdb.AuthUpdateLogonProof,
+	_, err = as.db.ExecutePrepared(authdb.AuthUpdateLogonProof,
 		sessionKey,
 		ip.IP.String(),
 		session.Locale,
@@ -305,6 +305,11 @@ func (as *AuthServer) handleCmdAuthLogonProof(bytes []byte, ctx *server.ServerCo
 		int16(session.TimezoneOffset/time.Minute),
 		session.Challenge.Username,
 	)
+
+	if err != nil {
+		as.log.Errorf("Error trying to update account logon database record for account %v: %v", session.Challenge.Username, err)
+		return err
+	}
 
 	return nil
 }

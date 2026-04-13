@@ -8,4 +8,4 @@ SET
     os = $4,
     timezone_offset = $5
 WHERE
-    username = $6
+    UPPER(username) = UPPER($6)

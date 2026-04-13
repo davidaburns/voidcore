@@ -2,6 +2,7 @@ package locale
 
 var locales = map[string]uint8{
 	"enUS": 0,
+	"enGB": 0,
 	"koKR": 1,
 	"frFR": 2,
 	"deDE": 3,
