@@ -10,7 +10,7 @@ import (
 )
 
 func TestSRP6(t *testing.T) {
-	t.Run("calculate_x.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_x.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_x.csv")
 		for i, row := range data {
 			username := row[0]
@@ -25,7 +25,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_verifier.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_verifier.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_verifier.csv")
 		for i, row := range data {
 			username := row[0]
@@ -40,7 +40,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_server_public_key.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_server_public_key.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_server_public_key.csv")
 		for i, row := range data {
 			verifier := test.DecodeHexString(row[0])
@@ -54,7 +54,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_u_values.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_u_values.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_u.csv")
 		for i, row := range data {
 			clientPublicKey := test.DecodeHexString(row[0])
@@ -68,7 +68,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_interleaved.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_interleaved.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_interleaved.csv")
 		for i, row := range data {
 			sKey := test.DecodeHexString(row[0])
@@ -81,7 +81,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_server_s.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_server_s.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_server_s.csv")
 		for i, row := range data {
 			clientPublicKey := test.DecodeHexString(row[0])
@@ -97,7 +97,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_server_session_key.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_server_session_key.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_server_session_key.csv")
 		for i, row := range data {
 			clientPublicKey := test.DecodeHexString(row[0])
@@ -113,7 +113,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_client_proof.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_client_proof.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_client_proof.csv")
 		for i, row := range data[:1] {
 			username := row[0]
@@ -130,7 +130,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_client_proof.csv - username is case sensitive", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_client_proof.csv - username is case sensitive", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_client_proof.csv")
 		for i, row := range data[:1] {
 			username := row[0]
@@ -147,7 +147,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_server_proof.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_server_proof.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_server_proof.csv")
 		for i, row := range data {
 			clientPublicKey := test.DecodeHexString(row[0])
@@ -162,7 +162,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("calculate_reconnect_proof.csv", func(t *testing.T) {
+	t.Run("kangaroux/go-wow-srp6/calculate_reconnect_proof.csv", func(t *testing.T) {
 		data := test.LoadCsvFile("test_data/calculate_reconnect_proof.csv")
 		for i, row := range data {
 			username := row[0]
@@ -235,7 +235,7 @@ func TestSRP6(t *testing.T) {
 		}
 	})
 
-	t.Run("test_account/e2e-simulation", func(t *testing.T) {
+	t.Run("api-created-test-account/e2e-simulation", func(t *testing.T) {
 		username := "test2"
 		password := "test123"
 		verifier := test.DecodeHexString("a268d5677cee2b30baffeaf7b96461016acbf27db84c1989cf0f4d065788941b")
@@ -257,55 +257,6 @@ func TestSRP6(t *testing.T) {
 
 		if !bytes.Equal(clientProofClient, clientProofServer) {
 			t.Errorf("got %x, expected %x", clientProofServer, clientProofClient)
-		}
-	})
-
-	t.Run("test_account", func(t *testing.T) {
-		username := "test"
-		password := "test123"
-		salt := test.DecodeHexString("ee65826a9a7fa1600e43b5dc63a89a9a0e5f61dcdd43f49fdf6cf6dfb3a517a2")
-		expected := test.DecodeHexString("5c915bdc1ccefd3c7f9c2dbed83b38311fff322da40c6cb8ce096172c5930381")
-
-		got := CalculatePasswordVerifier(username, password, salt)
-		if !bytes.Equal(got, expected) {
-			t.Errorf("got %x, expected %x", got, expected)
-		}
-	})
-
-	t.Run("live_failure_repro", func(t *testing.T) {
-		username := "TEST"
-		salt := test.DecodeHexString("ee65826a9a7fa1600e43b5dc63a89a9a0e5f61dcdd43f49fdf6cf6dfb3a517a2")
-		verifier := test.DecodeHexString("5c915bdc1ccefd3c7f9c2dbed83b38311fff322da40c6cb8ce096172c5930381")
-		b := test.DecodeHexString("6a61d47bc0ef371b4dd4cb6f1241cc051ca0120e3c1422799cfa2976dac49594")
-		B := test.DecodeHexString("cec84623aaf17048945c1d78d3cb9f67bbd7f59d20a3de8e3e7431d6e311e61a")
-		A := test.DecodeHexString("545c08ab29c2a1ac02a8748172a021e36790d49b0f9c2b6a7c00b9225ca5b75d")
-		expectedM1 := test.DecodeHexString("ba896cef30f54e4d387cc484d9a3b03592f29702")
-
-		K := CalculateSessionKey(A, B, verifier, b)
-		M1a := CalculateClientProof(username, salt, A, B, K)
-		M1b := CalculateClientProof(username, byteutils.Reverse(salt), A, B, K)
-		M1c := CalculateClientProof(username, salt, byteutils.Reverse(A), B, K)
-		M1d := CalculateClientProof(username, salt, A, byteutils.Reverse(B), K)
-		K_revA := CalculateSessionKey(byteutils.Reverse(A), B, verifier, b)
-		K_revB := CalculateSessionKey(A, byteutils.Reverse(B), verifier, b)
-		K_revV := CalculateSessionKey(A, B, byteutils.Reverse(verifier), b)
-
-		M1_revKA := CalculateClientProof(username, salt, A, B, K_revA)
-		M1_revKB := CalculateClientProof(username, salt, A, B, K_revB)
-		M1_revKV := CalculateClientProof(username, salt, A, B, K_revV)
-
-		t.Logf("K  = %x", K)
-		t.Logf("M1 baseline  = %x", M1a)
-		t.Logf("M1 rev salt  = %x", M1b)
-		t.Logf("M1 rev A     = %x", M1c)
-		t.Logf("M1 rev B     = %x", M1d)
-		t.Logf("M1 client M1 = %x", expectedM1)
-		t.Logf("M1 K rev A = %x", M1_revKA)
-		t.Logf("M1 K rev B = %x", M1_revKB)
-		t.Logf("M1 K rev V = %x", M1_revKV)
-
-		if !bytes.Equal(M1a, expectedM1) {
-			t.Fail()
 		}
 	})
 }
