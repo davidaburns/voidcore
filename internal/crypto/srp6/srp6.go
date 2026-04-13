@@ -254,14 +254,12 @@ func VerifyClientProof(
 ) ([]byte, bool) {
 	A := bigint.FromBytesLE(clientPublicKey)
 	if new(big.Int).Mod(A, N).Sign() == 0 {
-		println("Failed at sign check")
 		return nil, false
 	}
 
 	K := CalculateSessionKey(clientPublicKey, serverPublicKey, verifier, serverPrivateKey)
 	M1 := CalculateClientProof(username, salt, clientPublicKey, serverPublicKey, K)
 	if subtle.ConstantTimeCompare(M1, clientProof) != 1 {
-		println("Failed at ConstantTimeCompare check")
 		return nil, false
 	}
 
