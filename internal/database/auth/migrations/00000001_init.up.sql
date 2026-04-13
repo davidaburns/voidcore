@@ -2115,7 +2115,7 @@ CREATE TABLE IF NOT EXISTS realmlist (
     timezone SMALLINT NOT NULL DEFAULT 0,
     allowed_security_level SMALLINT NOT NULL DEFAULT 0,
     population REAL NOT NULL DEFAULT 0,
-    gmaebuild INTEGER NOT NULL DEFAULT 12340,
+    game_build INTEGER NOT NULL DEFAULT 12340,
 
     CONSTRAINT idx_name UNIQUE (name)
 );

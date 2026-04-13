@@ -52,7 +52,7 @@ func (as *AuthSessionService) New(
 		TimezoneOffset:   timezoneBias,
 		Challenge:        challenge,
 		PrivateKey:       privateKey,
-		PublicKey: publicKey,
+		PublicKey:        publicKey,
 	}
 }
 

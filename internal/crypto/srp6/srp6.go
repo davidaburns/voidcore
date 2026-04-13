@@ -130,35 +130,35 @@ func CalculateServerProof(
 }
 
 func CalculateClientPublicKey(clientPrivateKey []byte) []byte {
-    a := bigint.FromBytesLE(clientPrivateKey)
-    A := bigint.New().Exp(G, a, N)
-    return bigint.ToBytesLE(A, 32)
+	a := bigint.FromBytesLE(clientPrivateKey)
+	A := bigint.New().Exp(G, a, N)
+	return bigint.ToBytesLE(A, 32)
 }
 
 func CalculateClientSKey(
-    serverPublicKey []byte,
-    u []byte,
-    x []byte,
-    clientPrivateKey []byte,
+	serverPublicKey []byte,
+	u []byte,
+	x []byte,
+	clientPrivateKey []byte,
 ) []byte {
-    B := bigint.FromBytesLE(serverPublicKey)
-    uBig := bigint.FromBytesLE(u)
-    xBig := bigint.FromBytesLE(x)
-    a := bigint.FromBytesLE(clientPrivateKey)
+	B := bigint.FromBytesLE(serverPublicKey)
+	uBig := bigint.FromBytesLE(u)
+	xBig := bigint.FromBytesLE(x)
+	a := bigint.FromBytesLE(clientPrivateKey)
 
-    gx := bigint.New().Exp(G, xBig, N)
+	gx := bigint.New().Exp(G, xBig, N)
 
-    kgx := bigint.New().Mul(K, gx)
+	kgx := bigint.New().Mul(K, gx)
 
-    base := bigint.New().Sub(B, kgx)
-    base.Mod(base, N)
+	base := bigint.New().Sub(B, kgx)
+	base.Mod(base, N)
 
-    ux := bigint.New().Mul(uBig, xBig)
-    exp := bigint.New().Add(a, ux)
+	ux := bigint.New().Mul(uBig, xBig)
+	exp := bigint.New().Add(a, ux)
 
-    S := bigint.New().Exp(base, exp, N)
+	S := bigint.New().Exp(base, exp, N)
 
-    return bigint.ToBytesLE(S, 32)
+	return bigint.ToBytesLE(S, 32)
 }
 
 func CalculateClientProof(

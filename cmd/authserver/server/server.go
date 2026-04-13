@@ -19,6 +19,7 @@ import (
 	authdb "github.com/davidaaronburns/voidcore/internal/database/auth"
 	"github.com/davidaaronburns/voidcore/internal/locale"
 	"github.com/davidaaronburns/voidcore/internal/logger"
+	"github.com/davidaaronburns/voidcore/internal/realmlist"
 	"github.com/davidaaronburns/voidcore/internal/server"
 )
 
@@ -31,6 +32,7 @@ type AuthServer struct {
 	buildInfoService   *buildinfo.BuildInfoService
 	accountService     *account.AccountService
 	authSessionService *session.AuthSessionService
+	realmlistService   *realmlist.RealmlistService
 }
 
 func NewAuthServer(config *config.Config, ctx context.Context, log *logger.Logger) *AuthServer {
@@ -119,16 +121,24 @@ func (as *AuthServer) initializeCache() error {
 }
 
 func (as *AuthServer) initializeServices() error {
-	as.log.Info("Initializing auth server services")
-
 	as.log.Info("Initializing and loading build info from database")
 	as.buildInfoService = buildinfo.NewBuildInfoService(as.db, as.cache)
 	if err := as.buildInfoService.PopulateCache(); err != nil {
 		return fmt.Errorf("failed to populate build info cache: %v", err)
 	}
 
+	as.log.Infof("Initializing and loading initial realmlists from database")
+	as.realmlistService = realmlist.NewRealmlistService(as.db, as.cache)
+	if err := as.realmlistService.PopulateCache(); err != nil {
+		return fmt.Errorf("failed to populate realmlist cache: %v", err)
+	}
+
+	as.log.Infof("Initializing account service")
 	as.accountService = account.NewAccountService(as.db)
+
+	as.log.Infof("Initializing session service")
 	as.authSessionService = session.NewAuthSessionService()
+
 
 	return nil
 }

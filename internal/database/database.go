@@ -17,7 +17,7 @@ import (
 )
 
 type preparedStatement struct {
-	Stmt *sqlx.Stmt
+	Stmt  *sqlx.Stmt
 	Query string
 }
 
@@ -130,8 +130,8 @@ func (db *DatabaseClient) PrepareStatement(id string, query string) error {
 		return err
 	}
 
-	db.preparedStatements[id] = preparedStatement {
-		Stmt: stmt,
+	db.preparedStatements[id] = preparedStatement{
+		Stmt:  stmt,
 		Query: query,
 	}
 

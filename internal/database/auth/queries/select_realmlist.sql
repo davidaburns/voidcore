@@ -10,7 +10,10 @@ SELECT
     timezone,
     allowed_security_level,
     population,
-    gmaebuild
-FROM realmlist
-WHERE flag <> 3
-ORDER BY name
+    game_build
+FROM
+    realmlist
+WHERE
+    flag != 3
+ORDER BY
+    name
