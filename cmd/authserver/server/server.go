@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strings"
+	"time"
 
 	"github.com/davidaaronburns/voidcore/cmd/authserver/config"
 	"github.com/davidaaronburns/voidcore/cmd/authserver/packets"
@@ -15,18 +17,19 @@ import (
 	"github.com/davidaaronburns/voidcore/internal/crypto/srp6"
 	"github.com/davidaaronburns/voidcore/internal/database"
 	authdb "github.com/davidaaronburns/voidcore/internal/database/auth"
+	"github.com/davidaaronburns/voidcore/internal/locale"
 	"github.com/davidaaronburns/voidcore/internal/logger"
 	"github.com/davidaaronburns/voidcore/internal/server"
 )
 
 type AuthServer struct {
-	config           *config.Config
-	db               *database.DatabaseClient
-	cache            caching.Cache
-	ctx              context.Context
-	log              *logger.Logger
-	buildInfoService *buildinfo.BuildInfoService
-	accountService   *account.AccountService
+	config             *config.Config
+	db                 *database.DatabaseClient
+	cache              caching.Cache
+	ctx                context.Context
+	log                *logger.Logger
+	buildInfoService   *buildinfo.BuildInfoService
+	accountService     *account.AccountService
 	authSessionService *session.AuthSessionService
 }
 
@@ -160,6 +163,8 @@ func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.Serv
 		return nil
 	}
 
+	// TODO: Perform country locking checking
+
 	if challenge.IsBanned {
 		if challenge.IsBannedPermanently {
 			as.log.Warnf("Banned account '%v' attempted to login from '%v'", challenge.Username, ip.String())
@@ -195,38 +200,129 @@ func (as *AuthServer) handleCmdAuthLogonChallenge(bytes []byte, ctx *server.Serv
 	if !acceptedBuild {
 		as.log.Warnf("Logon attempt for unaccepted client build (%v) from account %v [%v]", pkt.Build, challenge.Username, ip.String())
 		as.sendAuthLogonChallengeFailure(packets.WowFailVersionInvalid, ctx)
+
 		return nil
 	}
 
-	resp := packets.CmdAuthLogonChallengeServer {
-		Opcode: uint8(packets.OpCmdAuthLogonChallenge),
-		ProtocolVersion: 0x00,
-		Result: uint8(packets.WowSuccess),
-		ServerPublicKey: publicKey,
-		GeneratorLength: uint8(srp6.GeneratorSize),
-		Generator: uint8(srp6.G.Uint64()),
+	resp := packets.CmdAuthLogonChallengeServer{
+		Opcode:            uint8(packets.OpCmdAuthLogonChallenge),
+		ProtocolVersion:   0x00,
+		Result:            uint8(packets.WowSuccess),
+		ServerPublicKey:   publicKey,
+		GeneratorLength:   uint8(srp6.GeneratorSize),
+		Generator:         uint8(srp6.G.Uint64()),
 		LargeSafePrimeLen: uint8(srp6.LargeSafePrimeSize),
-		LargeSafePrime: srp6.LargeSafePrime,
-		Salt: challenge.Salt,
-		CrcSalt: []byte {0xBA, 0xA3, 0x1E, 0x99, 0xA0, 0x0B, 0x21, 0x57, 0xFC, 0x37, 0x3F, 0xB3, 0x69, 0xCD, 0xD2, 0xF1},
+		LargeSafePrime:    srp6.LargeSafePrime,
+		Salt:              challenge.Salt,
+		CrcSalt:           srp6.CrcSalt,
 	}
 
 	respBytes := resp.Encode()
 	ctx.Client.Write(respBytes)
 
-	as.authSessionService.New(ctx.Client.Id, challenge, privateKey)
+	as.authSessionService.New(
+		ctx.Client.Id,
+		pkt.Build,
+		as.buildInfoService.ExpansionFlag(pkt.Build),
+		pkt.OS,
+		locale.ValueFromName(pkt.Locale),
+		time.Duration(pkt.WorldRegionBias)*time.Minute,
+		challenge,
+		privateKey,
+		publicKey,
+	)
 
 	return nil
 }
 
 func (as *AuthServer) handleCmdAuthLogonProof(bytes []byte, ctx *server.ServerContext) error {
+	pkt, err := packets.DecodeCmdAuthLogonProofClient(bytes)
+	if err != nil {
+		return fmt.Errorf("failed to decode packet %s: %v", packets.PacketOpcode(pkt.Opcode), err)
+	}
+
+	ip := ctx.Client.Addr()
+
+	session, found := as.authSessionService.Get(ctx.Client.Id)
+	if !found {
+		as.log.Warnf("Could not find ongoing auth session for connection id: %v", ctx.Client.Id)
+		as.sendAuthLogonProofFailure(packets.WowFailUnknownAccount, ctx)
+
+		return nil
+	}
+
+	if session.ExpansionVersion == buildinfo.ExpansionNoValid {
+		as.log.Warnf("Client (%v) is attempting to connect using an invalid version (%v): %v", ctx.Client.Id, session.Build, ip.String())
+		as.sendAuthLogonProofFailure(packets.WowFailUnknownAccount, ctx)
+
+		return nil
+	}
+
+	sessionKey, valid := srp6.VerifyClientProof(
+		strings.ToUpper(session.Challenge.Username),
+		session.Challenge.Salt,
+		session.Challenge.Verifier,
+		session.PrivateKey,
+		session.PublicKey,
+		pkt.ClientPublicKey,
+		pkt.ClientProof,
+	)
+
+	if !valid {
+		as.log.Warnf("Invalid login attempt for client (%v): %v", ctx.Client.Id, ip.String())
+		as.sendAuthLogonProofFailure(packets.WowFailUnknownAccount, ctx)
+
+		// TODO: Implement invalid logon attempt checking and banning/suspending if max attempts is reached
+
+		return nil
+	}
+
+	// TODO: Implement client version checking with CrcHash against clients
+
+	serverProof := srp6.CalculateServerProof(
+		pkt.ClientPublicKey,
+		pkt.ClientProof,
+		sessionKey,
+	)
+
+	resp := packets.CmdAuthLogonProofServer{
+		Opcode:           uint8(packets.OpCmdAuthLogonProof),
+		Result:           uint8(packets.WowSuccess),
+		ServerProof:      serverProof,
+		AccountFlag:      uint32(packets.GameAccountFlagProPass),
+		HardwareSurveyId: 0x00,
+		LoginFlags:       0x00,
+	}
+
+	respBytes := resp.Encode()
+	ctx.Client.Write(respBytes)
+
+	as.db.ExecutePrepared(authdb.AuthUpdateLogonProof,
+		sessionKey,
+		ip.IP.String(),
+		session.Locale,
+		session.OS,
+		int16(session.TimezoneOffset/time.Minute),
+		session.Challenge.Username,
+	)
+
 	return nil
 }
 
 func (as *AuthServer) sendAuthLogonChallengeFailure(result packets.AuthResult, ctx *server.ServerContext) {
-	resp := packets.CmdAuthLogonChallengeServer {
-		Opcode: uint8(packets.OpCmdAuthLogonChallenge),
+	resp := packets.CmdAuthLogonChallengeServer{
+		Opcode:          uint8(packets.OpCmdAuthLogonChallenge),
 		ProtocolVersion: 0x00,
+		Result:          uint8(result),
+	}
+
+	bytes := resp.Encode()
+	ctx.Client.Write(bytes)
+}
+
+func (as *AuthServer) sendAuthLogonProofFailure(result packets.AuthResult, ctx *server.ServerContext) {
+	resp := packets.CmdAuthLogonProofServer{
+		Opcode: uint8(packets.OpCmdAuthLogonProof),
 		Result: uint8(result),
 	}
 

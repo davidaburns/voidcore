@@ -2,6 +2,7 @@ package srp6
 
 import (
 	"crypto/sha1"
+	"crypto/subtle"
 	"math/big"
 	"slices"
 	"strings"
@@ -31,10 +32,10 @@ K : Session Key
 */
 
 const (
-	SaltSize int = 32
-	PrivateKeySize int = 32
+	SaltSize           int = 32
+	PrivateKeySize     int = 32
 	LargeSafePrimeSize int = 32
-	GeneratorSize int = 1
+	GeneratorSize      int = 1
 )
 
 var (
@@ -49,6 +50,11 @@ var (
 		0xDD, 0x7B, 0xB0, 0x3A, 0x38, 0xAC, 0x73, 0x11,
 		0x03, 0x98, 0x7C, 0x5A, 0x50, 0x6F, 0xCA, 0x96,
 		0x6C, 0x7B, 0xC2, 0xA7,
+	}
+
+	CrcSalt = []byte{
+		0xBA, 0xA3, 0x1E, 0x99, 0xA0, 0x0B, 0x21, 0x57,
+		0xFC, 0x37, 0x3F, 0xB3, 0x69, 0xCD, 0xD2, 0xF1,
 	}
 
 	N = bigint.FromBytes(bytes.Reverse(LargeSafePrime))
@@ -123,6 +129,38 @@ func CalculateServerProof(
 	return h.Sum(nil)
 }
 
+func CalculateClientPublicKey(clientPrivateKey []byte) []byte {
+    a := bigint.FromBytesLE(clientPrivateKey)
+    A := bigint.New().Exp(G, a, N)
+    return bigint.ToBytesLE(A, 32)
+}
+
+func CalculateClientSKey(
+    serverPublicKey []byte,
+    u []byte,
+    x []byte,
+    clientPrivateKey []byte,
+) []byte {
+    B := bigint.FromBytesLE(serverPublicKey)
+    uBig := bigint.FromBytesLE(u)
+    xBig := bigint.FromBytesLE(x)
+    a := bigint.FromBytesLE(clientPrivateKey)
+
+    gx := bigint.New().Exp(G, xBig, N)
+
+    kgx := bigint.New().Mul(K, gx)
+
+    base := bigint.New().Sub(B, kgx)
+    base.Mod(base, N)
+
+    ux := bigint.New().Mul(uBig, xBig)
+    exp := bigint.New().Add(a, ux)
+
+    S := bigint.New().Exp(base, exp, N)
+
+    return bigint.ToBytesLE(S, 32)
+}
+
 func CalculateClientProof(
 	username string,
 	salt []byte,
@@ -178,10 +216,14 @@ func CalculateU(
 }
 
 func CalculateInterleave(sKey []byte) []byte {
-	split := splitSKey(sKey)
+	for len(sKey) > 0 && sKey[0] == 0 {
+		sKey = sKey[2:]
+	}
+
 	var e []byte
 	var f []byte
-	for i, elem := range split {
+
+	for i, elem := range sKey {
 		if i%2 == 0 {
 			e = append(e, elem)
 		} else {
@@ -201,10 +243,27 @@ func CalculateInterleave(sKey []byte) []byte {
 	return sessionKey
 }
 
-func splitSKey(key []byte) []byte {
-	for len(key) > 0 && key[0] == 0 {
-		key = key[2:]
+func VerifyClientProof(
+	username string,
+	salt []byte,
+	verifier []byte,
+	serverPrivateKey []byte,
+	serverPublicKey []byte,
+	clientPublicKey []byte,
+	clientProof []byte,
+) ([]byte, bool) {
+	A := bigint.FromBytesLE(clientPublicKey)
+	if new(big.Int).Mod(A, N).Sign() == 0 {
+		println("Failed at sign check")
+		return nil, false
 	}
 
-	return key
+	K := CalculateSessionKey(clientPublicKey, serverPublicKey, verifier, serverPrivateKey)
+	M1 := CalculateClientProof(username, salt, clientPublicKey, serverPublicKey, K)
+	if subtle.ConstantTimeCompare(M1, clientProof) != 1 {
+		println("Failed at ConstantTimeCompare check")
+		return nil, false
+	}
+
+	return K, true
 }

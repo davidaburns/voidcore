@@ -15,11 +15,11 @@ type AccountChallenge struct {
 	LockCountry         string  `db:"lock_country"`
 	LastIp              string  `db:"last_ip"`
 	FailedLogins        uint32  `db:"failed_logins"`
-	TotpSecret          []byte `db:"totp_secret"`
+	TotpSecret          []byte  `db:"totp_secret"`
 	Salt                []byte  `db:"salt"`
 	Verifier            []byte  `db:"verifier"`
-	IsBanned            bool   `db:"is_banned"`
-	IsBannedPermanently bool   `db:"is_banned_permanently"`
+	IsBanned            bool    `db:"is_banned"`
+	IsBannedPermanently bool    `db:"is_banned_permanently"`
 	SecurityLevel       *uint16 `db:"security_level"`
 }
 

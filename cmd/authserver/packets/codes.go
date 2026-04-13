@@ -108,11 +108,3 @@ const (
 	GameAccountFlagDemos               GameAccountFlag = 0x10000000
 	GameAccountFlagDeathKnightOk       GameAccountFlag = 0x20000000
 )
-
-type ExpansionFlags uint8
-
-const (
-	ExpansionNoValid ExpansionFlags = 0x0
-	ExpansionPreBc   ExpansionFlags = 0x1
-	ExpansionPostBc  ExpansionFlags = 0x2
-)

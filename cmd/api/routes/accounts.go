@@ -47,7 +47,8 @@ func (ac *AccountController) CreateAccount(ctx *gin.Context) {
 	ac.log.Debugf("Generating srp6 password verifier for username: %v", newAccount.Username)
 	verifier := srp6.CalculatePasswordVerifier(newAccount.Username, newAccount.Password, salt)
 
-	ac.log.Debugf("Generated verifier: %v", verifier)
+	ac.log.Debugf("Generated verifier: %x", verifier)
+	ac.log.Debugf("Generated salt: %x", salt)
 	ac.db.ExecutePrepared(
 		apidb.AccountCreate,
 		newAccount.Username,

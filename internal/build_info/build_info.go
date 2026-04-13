@@ -7,6 +7,15 @@ import (
 )
 
 const buildInfoCacheKey string = "build_info"
+const maxPreBcClientBuild uint16 = 6141
+
+type ExpansionFlag uint8
+
+const (
+	ExpansionNoValid ExpansionFlag = 0x0
+	ExpansionPreBc   ExpansionFlag = 0x1
+	ExpansionPostBc  ExpansionFlag = 0x2
+)
 
 type BuildInfo struct {
 	Build          uint32  `db:"build"`
@@ -69,6 +78,17 @@ func (bi *BuildInfoService) IsAcceptedBuild(build uint32) (bool, error) {
 	}
 
 	return false, nil
+}
+
+func (bi *BuildInfoService) ExpansionFlag(build uint16) ExpansionFlag {
+	switch {
+	case build <= maxPreBcClientBuild:
+		return ExpansionPreBc
+	case build > maxPreBcClientBuild:
+		return ExpansionPostBc
+	default:
+		return ExpansionNoValid
+	}
 }
 
 func (bi *BuildInfoService) getMany() ([]BuildInfo, error) {

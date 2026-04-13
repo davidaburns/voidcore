@@ -57,17 +57,17 @@ func DecodeCmdAuthLogonChallengeClient(bytes []byte) (*CmdAuthLogonChallengeClie
 }
 
 type CmdAuthLogonChallengeServer struct {
-	Opcode                   uint8
-	ProtocolVersion          uint8
-	Result                   uint8
-	ServerPublicKey          []uint8
-	GeneratorLength          uint8
-	Generator                uint8
-	LargeSafePrimeLen        uint8
-	LargeSafePrime           []uint8
-	Salt                     []uint8
-	CrcSalt                  []uint8
-	SecurityFlags            uint8
+	Opcode            uint8
+	ProtocolVersion   uint8
+	Result            uint8
+	ServerPublicKey   []uint8
+	GeneratorLength   uint8
+	Generator         uint8
+	LargeSafePrimeLen uint8
+	LargeSafePrime    []uint8
+	Salt              []uint8
+	CrcSalt           []uint8
+	SecurityFlags     uint8
 }
 
 func (c *CmdAuthLogonChallengeServer) Encode() []byte {
@@ -87,17 +87,17 @@ func (c *CmdAuthLogonChallengeServer) Encode() []byte {
 		bytes = append(bytes, c.SecurityFlags)
 
 		// PIN Input
-		if c.SecurityFlags & 0x01 != 0 {
+		if c.SecurityFlags&0x01 != 0 {
 			bytes = append(bytes, make([]byte, 20)...)
 		}
 
 		// Matrix Input
-		if c.SecurityFlags & 0x02 != 0 {
+		if c.SecurityFlags&0x02 != 0 {
 			bytes = append(bytes, make([]byte, 12)...)
 		}
 
 		// Security Token Input
-		if c.SecurityFlags & 0x04 != 0 {
+		if c.SecurityFlags&0x04 != 0 {
 			bytes = append(bytes, 0x01)
 		}
 	}
@@ -105,30 +105,57 @@ func (c *CmdAuthLogonChallengeServer) Encode() []byte {
 	return bytes
 }
 
+const CmdAuthLogonProofClientSize int = 0
+
 type CmdAuthLogonProofClient struct {
 	Opcode          uint8
-	ClientPublicKey [32]uint8
-	ClientProof     [20]uint8
-	CrcHash         [20]uint8
+	ClientPublicKey []uint8
+	ClientProof     []uint8
+	CrcHash         []uint8
 	NumKeys         uint8
 	SecurityFlags   uint8
 }
 
-func DecodeCmdAuthLogonProofClient(bytes []byte) *CmdAuthLogonChallengeClient {
-	return nil
+func DecodeCmdAuthLogonProofClient(bytes []byte) (*CmdAuthLogonProofClient, error) {
+	if len(bytes) < CmdAuthLogonProofClientSize {
+		return nil, fmt.Errorf("failed to parse CMD_AUTH_LOGON_PROOF_CLIENT bytes are wrong size: got %v expected %v", len(bytes), CmdAuthLogonProofClientSize)
+	}
+
+	res := &CmdAuthLogonProofClient{}
+	res.Opcode = bytes[0]
+	res.ClientPublicKey = bytes[1:33]
+	res.ClientProof = bytes[33:53]
+	res.CrcHash = bytes[53:73]
+	res.NumKeys = bytes[73]
+	res.SecurityFlags = bytes[74]
+
+	return res, nil
 }
 
 type CmdAuthLogonProofServer struct {
 	Opcode           uint8
 	Result           uint8
-	ServerProof      [20]uint8
+	ServerProof      []uint8
 	AccountFlag      uint32
 	HardwareSurveyId uint32
 	LoginFlags       uint16
 }
 
 func (c *CmdAuthLogonProofServer) Encode() []byte {
-	return nil
+	var bytes []byte
+	bytes = append(bytes, c.Opcode)
+	bytes = append(bytes, c.Result)
+
+	if c.Result == uint8(WowSuccess) {
+		bytes = append(bytes, c.ServerProof...)
+		bytes = binary.LittleEndian.AppendUint32(bytes, c.AccountFlag)
+		bytes = binary.LittleEndian.AppendUint32(bytes, c.HardwareSurveyId)
+		bytes = binary.LittleEndian.AppendUint16(bytes, c.LoginFlags)
+	} else {
+		bytes = append(bytes, []byte{0x00, 0x00}...)
+	}
+
+	return bytes
 }
 
 type CmdAuthReconnectChallengeClient struct {

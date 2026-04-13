@@ -3,7 +3,7 @@ package config
 import "github.com/BurntSushi/toml"
 
 type Config struct {
-	Logging LoggingConfig
+	Logging  LoggingConfig
 	Host     HostConfig
 	Database DatabaseConfig
 }

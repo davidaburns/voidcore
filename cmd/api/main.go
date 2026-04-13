@@ -40,7 +40,6 @@ func main() {
 
 	log.Info("Loading configuration")
 
-
 	db, err := setupDatabase(conf, log, ctx)
 	router := setupRouter(log, db)
 
