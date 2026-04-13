@@ -20,14 +20,14 @@ type PeriodicJobManager struct {
 	log  *logger.Logger
 	mu   sync.Mutex
 	wg   sync.WaitGroup
-	ctx context.Context
+	ctx  context.Context
 }
 
 func NewPeriodicJobManager(log *logger.Logger, ctx context.Context) *PeriodicJobManager {
 	return &PeriodicJobManager{
 		Jobs: make(map[string]*PeriodicJob),
 		log:  log,
-		ctx: ctx,
+		ctx:  ctx,
 	}
 }
 
@@ -49,16 +49,10 @@ func (jm *PeriodicJobManager) StartJob(name string, interval time.Duration, job 
 
 	jm.wg.Add(1)
 	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				jm.log.Errorf("job %q panicked: %v", name, r)
-			}
-		}()
+		defer jm.wg.Done()
+		defer pj.ticker.Stop()
 
 		for {
-			defer jm.wg.Done()
-			defer pj.ticker.Stop()
-
 			select {
 			case <-pj.ticker.C:
 				jm.runJob(jm.ctx, name, pj.job)

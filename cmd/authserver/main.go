@@ -49,4 +49,7 @@ func main() {
 	}()
 
 	<-ctx.Done()
+	if err := auth.Shutdown(); err != nil {
+		log.Errorf("Failed to shutdown server gracefully: %v", err)
+	}
 }

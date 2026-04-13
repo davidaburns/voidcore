@@ -7,3 +7,6 @@ port = 3724
 
 [database]
 server = "postgres://<user>:<password>@<host/ip>/voidcore_auth"
+
+[auth]
+realms_update_delay = 20 # Time (in seconds) between updates of the realms list from the database

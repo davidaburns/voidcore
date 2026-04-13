@@ -14,6 +14,7 @@ import (
 	buildinfo "github.com/davidaaronburns/voidcore/internal/build_info"
 	utilbytes "github.com/davidaaronburns/voidcore/internal/bytes"
 	"github.com/davidaaronburns/voidcore/internal/caching"
+	"github.com/davidaaronburns/voidcore/internal/cron"
 	"github.com/davidaaronburns/voidcore/internal/crypto/srp6"
 	"github.com/davidaaronburns/voidcore/internal/database"
 	authdb "github.com/davidaaronburns/voidcore/internal/database/auth"
@@ -29,6 +30,7 @@ type AuthServer struct {
 	cache              caching.Cache
 	ctx                context.Context
 	log                *logger.Logger
+	jobs               *cron.PeriodicJobManager
 	buildInfoService   *buildinfo.BuildInfoService
 	accountService     *account.AccountService
 	authSessionService *session.AuthSessionService
@@ -40,6 +42,7 @@ func NewAuthServer(config *config.Config, ctx context.Context, log *logger.Logge
 		config: config,
 		ctx:    ctx,
 		log:    log,
+		jobs:   cron.NewPeriodicJobManager(log, ctx),
 	}
 }
 
@@ -52,6 +55,21 @@ func (as *AuthServer) Initialize() error {
 	}
 	if err := as.initializeServices(); err != nil {
 		return fmt.Errorf("failed to initialize auth server services: %v", err)
+	}
+	if err := as.initializeReocurringJobs(); err != nil {
+		return fmt.Errorf("failed to initialize re-ocurring jobs: %v", err)
+	}
+
+	return nil
+}
+
+func (as *AuthServer) Shutdown() error {
+	as.log.Infof("Stopping all re-ocurring jobs")
+	as.jobs.StopAllJobs()
+
+	as.log.Infof("Closing database connections")
+	if err := as.db.Close(); err != nil {
+		return fmt.Errorf("Failed to close database connection: %v", err)
 	}
 
 	return nil
@@ -138,6 +156,22 @@ func (as *AuthServer) initializeServices() error {
 
 	as.log.Infof("Initializing session service")
 	as.authSessionService = session.NewAuthSessionService()
+
+	return nil
+}
+
+func (as *AuthServer) initializeReocurringJobs() error {
+	if as.config.Auth.RealmsUpdateDelay > 0 {
+		as.log.Infof("Setting up realmlist update job for every: %v", as.config.Auth.RealmsUpdateDelay)
+		if err := as.jobs.StartJob("realmlist-update", as.config.Auth.RealmsUpdateDelay, func(ctx context.Context) {
+			as.log.Debugf("Updating realmlist cache")
+			if err := as.realmlistService.PopulateCache(); err != nil {
+				as.log.Errorf("Failed to update realmlist cache: %v", err)
+			}
+		}); err != nil {
+			as.log.Errorf("Failed to start realmlist-update job: %v", err)
+		}
+	}
 
 	return nil
 }

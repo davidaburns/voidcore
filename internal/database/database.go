@@ -50,6 +50,10 @@ func OpenDatabaseClient(
 	}, nil
 }
 
+func (dc *DatabaseClient) Close() error {
+	return dc.DB.Close()
+}
+
 func (dc *DatabaseClient) QueryRaw(dest any, query string, args ...any) error {
 	return dc.DB.SelectContext(dc.ctx, dest, query, args...)
 }
